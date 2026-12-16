@@ -1,0 +1,3207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Automata Studio — Transducers &amp; Automata Visualizer</title>
+<style>
+  :root {
+    --bg-canvas: #F5F5F7;
+    --bg-dot: rgba(0, 0, 0, 0.08);
+    --bg-surface: rgba(255, 255, 255, 0.78);
+    --bg-surface-solid: #FFFFFF;
+    --bg-elevated: rgba(255, 255, 255, 0.92);
+    --bg-subtle: rgba(118, 118, 128, 0.10);
+    --bg-subtle-hover: rgba(118, 118, 128, 0.16);
+    --border-hairline: rgba(0, 0, 0, 0.09);
+    --border-strong: rgba(0, 0, 0, 0.16);
+
+    --text-primary: #1D1D1F;
+    --text-secondary: #6E6E73;
+    --text-tertiary: #86868B;
+
+    --accent: #007AFF;
+    --accent-hover: #0066D6;
+    --accent-soft: rgba(0, 122, 255, 0.12);
+    --accent-glow: rgba(0, 122, 255, 0.28);
+
+    --green: #34C759;
+    --green-soft: rgba(52, 199, 89, 0.14);
+    --red: #FF3B30;
+    --red-soft: rgba(255, 59, 48, 0.14);
+    --orange: #FF9500;
+    --orange-soft: rgba(255, 149, 0, 0.14);
+    --purple: #AF52DE;
+    --purple-soft: rgba(175, 82, 222, 0.14);
+
+    --node-fill: #FFFFFF;
+    --node-stroke: #1D1D1F;
+    --edge-stroke: #6E6E73;
+    --edge-label-bg: rgba(255, 255, 255, 0.92);
+
+    --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.05), 0 0.5px 1px rgba(0, 0, 0, 0.06);
+    --shadow-md: 0 8px 28px rgba(0, 0, 0, 0.08), 0 1px 3px rgba(0, 0, 0, 0.05);
+    --shadow-lg: 0 18px 44px rgba(0, 0, 0, 0.12), 0 2px 8px rgba(0, 0, 0, 0.06);
+
+    --radius-sm: 8px;
+    --radius-md: 12px;
+    --radius-lg: 16px;
+    --radius-pill: 999px;
+
+    --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --font-mono: "SF Mono", ui-monospace, Menlo, Monaco, Consolas, monospace;
+  }
+
+  [data-theme="dark"] {
+    --bg-canvas: #0D0D0F;
+    --bg-dot: rgba(255, 255, 255, 0.08);
+    --bg-surface: rgba(28, 28, 30, 0.78);
+    --bg-surface-solid: #1C1C1E;
+    --bg-elevated: rgba(44, 44, 46, 0.88);
+    --bg-subtle: rgba(142, 142, 147, 0.18);
+    --bg-subtle-hover: rgba(142, 142, 147, 0.28);
+    --border-hairline: rgba(255, 255, 255, 0.10);
+    --border-strong: rgba(255, 255, 255, 0.20);
+
+    --text-primary: #F5F5F7;
+    --text-secondary: #A1A1A6;
+    --text-tertiary: #6E6E73;
+
+    --accent: #0A84FF;
+    --accent-hover: #409CFF;
+    --accent-soft: rgba(10, 132, 255, 0.20);
+    --accent-glow: rgba(10, 132, 255, 0.36);
+
+    --green: #30D158;
+    --green-soft: rgba(48, 209, 88, 0.18);
+    --red: #FF453A;
+    --red-soft: rgba(255, 69, 58, 0.18);
+    --orange: #FF9F0A;
+    --orange-soft: rgba(255, 159, 10, 0.18);
+    --purple: #BF5AF2;
+    --purple-soft: rgba(191, 90, 242, 0.20);
+
+    --node-fill: #242426;
+    --node-stroke: #E5E5EA;
+    --edge-stroke: #98989D;
+    --edge-label-bg: rgba(28, 28, 30, 0.92);
+
+    --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.32);
+    --shadow-md: 0 10px 30px rgba(0, 0, 0, 0.45);
+    --shadow-lg: 0 20px 50px rgba(0, 0, 0, 0.6);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    height: 100%;
+    width: 100%;
+    overflow: hidden;
+    font-family: var(--font-sans);
+    background: var(--bg-canvas);
+    color: var(--text-primary);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    user-select: none;
+  }
+
+  /* Layout Shell */
+  .app-shell {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    width: 100vw;
+  }
+
+  /* Top macOS Unified Toolbar */
+  .topbar {
+    height: 54px;
+    padding: 0 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    background: var(--bg-surface);
+    backdrop-filter: blur(24px) saturate(180%);
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
+    border-bottom: 1px solid var(--border-hairline);
+    z-index: 30;
+    flex-shrink: 0;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 185px;
+  }
+
+  .brand-icon {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    background: linear-gradient(135deg, var(--accent), #5E5CE6);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    box-shadow: 0 2px 8px rgba(0, 122, 255, 0.3);
+    flex-shrink: 0;
+  }
+
+  .brand-title {
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    line-height: 1.1;
+  }
+
+  .brand-sub {
+    font-size: 11px;
+    color: var(--text-secondary);
+    letter-spacing: -0.005em;
+  }
+
+  /* Apple Segmented Control */
+  .segmented-control {
+    display: inline-flex;
+    align-items: center;
+    background: var(--bg-subtle);
+    padding: 3px;
+    border-radius: 10px;
+    gap: 2px;
+  }
+
+  .seg-btn {
+    border: none;
+    background: transparent;
+    color: var(--text-secondary);
+    font-family: var(--font-sans);
+    font-size: 12.5px;
+    font-weight: 500;
+    padding: 5px 11px;
+    border-radius: 7.5px;
+    cursor: pointer;
+    transition: all 0.18s cubic-bezier(0.25, 0.8, 0.25, 1);
+    white-space: nowrap;
+  }
+
+  .seg-btn:hover {
+    color: var(--text-primary);
+  }
+
+  .seg-btn.active {
+    background: var(--bg-surface-solid);
+    color: var(--text-primary);
+    font-weight: 600;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.10), 0 0.5px 1px rgba(0,0,0,0.06);
+  }
+
+  .topbar-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .select-pill {
+    appearance: none;
+    -webkit-appearance: none;
+    background: var(--bg-subtle);
+    color: var(--text-primary);
+    border: 1px solid var(--border-hairline);
+    border-radius: var(--radius-sm);
+    padding: 6px 28px 6px 10px;
+    font-family: var(--font-sans);
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+    outline: none;
+    transition: background 0.15s ease;
+    background-image: url("data:image/svg+xml,%3Csvg width='10' height='6' viewBox='0 0 10 6' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M1 1L5 5L9 1' stroke='%2386868B' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 10px center;
+    max-width: 210px;
+    text-overflow: ellipsis;
+  }
+
+  .select-pill:hover {
+    background-color: var(--bg-subtle-hover);
+  }
+
+  .icon-btn {
+    height: 30px;
+    min-width: 30px;
+    padding: 0 8px;
+    border-radius: var(--radius-sm);
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text-secondary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    font-family: var(--font-sans);
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .icon-btn:hover {
+    background: var(--bg-subtle);
+    color: var(--text-primary);
+  }
+
+  .icon-btn.active {
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+
+  /* Main Workspace Area */
+  .workspace {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    position: relative;
+  }
+
+  .canvas-column {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    position: relative;
+  }
+
+  /* Interactive Graph Canvas */
+  .canvas-wrap {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+    background-color: var(--bg-canvas);
+    background-image: radial-gradient(var(--bg-dot) 1.2px, transparent 1.2px);
+    background-size: 22px 22px;
+  }
+
+  svg#graph {
+    width: 100%;
+    height: 100%;
+    display: block;
+    touch-action: none;
+  }
+
+  /* Floating Tool Palette (Apple Keynote / Freeform style) */
+  .floating-tools {
+    position: absolute;
+    top: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 5px;
+    background: var(--bg-elevated);
+    backdrop-filter: blur(22px) saturate(180%);
+    -webkit-backdrop-filter: blur(22px) saturate(180%);
+    border: 1px solid var(--border-hairline);
+    border-radius: var(--radius-pill);
+    box-shadow: var(--shadow-md);
+    z-index: 15;
+  }
+
+  .tool-btn {
+    height: 32px;
+    padding: 0 12px;
+    border: none;
+    background: transparent;
+    color: var(--text-secondary);
+    border-radius: var(--radius-pill);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--font-sans);
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.16s ease;
+  }
+
+  .tool-btn:hover {
+    background: var(--bg-subtle);
+    color: var(--text-primary);
+  }
+
+  .tool-btn.active {
+    background: var(--accent);
+    color: #FFFFFF;
+    box-shadow: 0 2px 8px var(--accent-glow);
+  }
+
+  .tool-divider {
+    width: 1px;
+    height: 18px;
+    background: var(--border-hairline);
+    margin: 0 3px;
+  }
+
+  /* Floating Zoom & Hint */
+  .floating-zoom {
+    position: absolute;
+    bottom: 14px;
+    left: 16px;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 3px;
+    background: var(--bg-elevated);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border: 1px solid var(--border-hairline);
+    border-radius: 10px;
+    box-shadow: var(--shadow-sm);
+    z-index: 10;
+  }
+
+  .zoom-readout {
+    font-size: 11.5px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    padding: 0 6px;
+    font-variant-numeric: tabular-nums;
+    min-width: 44px;
+    text-align: center;
+  }
+
+  .canvas-hint {
+    position: absolute;
+    bottom: 16px;
+    right: 16px;
+    font-size: 11.5px;
+    color: var(--text-secondary);
+    background: var(--bg-elevated);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    padding: 5px 11px;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--border-hairline);
+    pointer-events: none;
+    box-shadow: var(--shadow-sm);
+  }
+
+  /* Live PDA Stack Overlay on Canvas */
+  .pda-stack-card {
+    position: absolute;
+    top: 72px;
+    left: 16px;
+    width: 112px;
+    background: var(--bg-elevated);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid var(--border-hairline);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-md);
+    padding: 10px;
+    z-index: 12;
+    display: none;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .pda-stack-card.visible { display: flex; }
+
+  .stack-title {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-secondary);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .stack-items {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-height: 120px;
+    max-height: 220px;
+    overflow-y: auto;
+    justify-content: flex-end;
+    padding: 6px;
+    border-radius: 8px;
+    background: var(--bg-subtle);
+    border: 1px dashed var(--border-strong);
+  }
+
+  .stack-cell {
+    height: 26px;
+    border-radius: 6px;
+    background: var(--bg-surface-solid);
+    border: 1px solid var(--border-hairline);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-mono);
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-primary);
+    box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+    animation: popIn 0.2s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+  }
+
+  .stack-cell.top {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  @keyframes popIn {
+    from { opacity: 0; transform: translateY(-6px) scale(0.92); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+
+  /* Bottom Simulation Dock */
+  .sim-dock {
+    background: var(--bg-surface);
+    backdrop-filter: blur(24px) saturate(180%);
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
+    border-top: 1px solid var(--border-hairline);
+    padding: 12px 18px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+    z-index: 20;
+    flex-shrink: 0;
+  }
+
+  .sim-controls-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .input-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1;
+    min-width: 220px;
+  }
+
+  .input-field {
+    background: var(--bg-surface-solid);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    padding: 6px 11px;
+    font-family: var(--font-mono);
+    font-size: 13.5px;
+    color: var(--text-primary);
+    outline: none;
+    width: 190px;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    user-select: text;
+  }
+
+  .input-field:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+  }
+
+  .sample-chips {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+
+  .chip {
+    border: 1px solid var(--border-hairline);
+    background: var(--bg-subtle);
+    color: var(--text-secondary);
+    border-radius: var(--radius-pill);
+    padding: 3px 9px;
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    cursor: pointer;
+    transition: all 0.14s ease;
+  }
+
+  .chip:hover {
+    background: var(--accent-soft);
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+
+  .playback-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .btn-primary {
+    height: 32px;
+    padding: 0 14px;
+    border-radius: var(--radius-sm);
+    border: none;
+    background: var(--accent);
+    color: #FFFFFF;
+    font-family: var(--font-sans);
+    font-size: 13px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    box-shadow: 0 1px 4px var(--accent-glow);
+  }
+
+  .btn-primary:hover { background: var(--accent-hover); }
+  .btn-primary:active { transform: scale(0.97); }
+
+  .btn-secondary {
+    height: 32px;
+    padding: 0 11px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-hairline);
+    background: var(--bg-surface-solid);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    font-size: 12.5px;
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .btn-secondary:hover { background: var(--bg-subtle); }
+  .btn-secondary:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  .status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 11px;
+    border-radius: var(--radius-pill);
+    font-size: 12px;
+    font-weight: 600;
+    background: var(--bg-subtle);
+    color: var(--text-secondary);
+  }
+
+  .status-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+
+  .status-pill.running { background: var(--accent-soft); color: var(--accent); }
+  .status-pill.accepted { background: var(--green-soft); color: var(--green); }
+  .status-pill.rejected { background: var(--red-soft); color: var(--red); }
+  .status-pill.halted { background: var(--purple-soft); color: var(--purple); }
+
+  /* Tapes Visualization Row */
+  .tapes-row {
+    display: flex;
+    align-items: stretch;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+
+  .tape-box {
+    flex: 1;
+    min-width: 220px;
+    background: var(--bg-surface-solid);
+    border: 1px solid var(--border-hairline);
+    border-radius: var(--radius-md);
+    padding: 8px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .tape-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-secondary);
+  }
+
+  .tape-cells {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    min-height: 34px;
+  }
+
+  .tape-cell {
+    min-width: 30px;
+    height: 30px;
+    padding: 0 7px;
+    border-radius: 7px;
+    background: var(--bg-subtle);
+    border: 1px solid transparent;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-mono);
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--text-primary);
+    transition: all 0.2s cubic-bezier(0.25, 0.8, 0.25, 1);
+    flex-shrink: 0;
+  }
+
+  .tape-cell.consumed {
+    opacity: 0.45;
+  }
+
+  .tape-cell.current {
+    background: var(--accent);
+    color: #FFFFFF;
+    transform: translateY(-1px) scale(1.06);
+    box-shadow: 0 3px 10px var(--accent-glow);
+  }
+
+  .tape-cell.output-cell {
+    background: var(--green-soft);
+    color: var(--green);
+    border-color: rgba(52, 199, 89, 0.3);
+    animation: popIn 0.2s ease;
+  }
+
+  .tape-cell.output-latest {
+    background: var(--green);
+    color: #FFFFFF;
+    box-shadow: 0 2px 8px rgba(52, 199, 89, 0.35);
+  }
+
+  /* Step Narration Banner */
+  .step-banner {
+    font-size: 12.5px;
+    color: var(--text-secondary);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 6px 11px;
+    background: var(--bg-subtle);
+    border-radius: var(--radius-sm);
+    min-height: 32px;
+  }
+
+  .step-banner strong { color: var(--text-primary); font-weight: 600; }
+  .step-banner code {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    background: var(--bg-surface-solid);
+    padding: 1px 6px;
+    border-radius: 5px;
+    border: 1px solid var(--border-hairline);
+    color: var(--accent);
+  }
+
+  /* Right Inspector Panel */
+  .inspector {
+    width: 310px;
+    background: var(--bg-surface);
+    backdrop-filter: blur(24px) saturate(180%);
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
+    border-left: 1px solid var(--border-hairline);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    flex-shrink: 0;
+    z-index: 25;
+  }
+
+  .inspector-tabs {
+    display: flex;
+    padding: 10px 12px 0;
+    gap: 4px;
+    border-bottom: 1px solid var(--border-hairline);
+  }
+
+  .insp-tab {
+    flex: 1;
+    border: none;
+    background: transparent;
+    padding: 7px 6px 9px;
+    font-family: var(--font-sans);
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    transition: all 0.15s ease;
+  }
+
+  .insp-tab.active {
+    color: var(--accent);
+    font-weight: 600;
+    border-bottom-color: var(--accent);
+  }
+
+  .inspector-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .insp-section {
+    background: var(--bg-surface-solid);
+    border: 1px solid var(--border-hairline);
+    border-radius: var(--radius-md);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .insp-title {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-secondary);
+  }
+
+  .form-row {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .form-row label {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-secondary);
+  }
+
+  .form-input {
+    width: 100%;
+    background: var(--bg-subtle);
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    padding: 7px 10px;
+    font-family: var(--font-mono);
+    font-size: 13px;
+    color: var(--text-primary);
+    outline: none;
+    transition: all 0.15s ease;
+    user-select: text;
+  }
+
+  .form-input:focus {
+    background: var(--bg-surface-solid);
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+  }
+
+  .toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 2px 0;
+  }
+
+  .toggle-row span {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-primary);
+  }
+
+  /* Apple iOS Switch */
+  .ios-switch {
+    position: relative;
+    width: 40px;
+    height: 24px;
+    display: inline-block;
+  }
+
+  .ios-switch input { opacity: 0; width: 0; height: 0; }
+
+  .ios-slider {
+    position: absolute;
+    inset: 0;
+    background: var(--bg-subtle-hover);
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background 0.2s ease;
+  }
+
+  .ios-slider::before {
+    content: "";
+    position: absolute;
+    height: 20px;
+    width: 20px;
+    left: 2px;
+    top: 2px;
+    background: #FFFFFF;
+    border-radius: 50%;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.22);
+    transition: transform 0.22s cubic-bezier(0.25, 0.9, 0.35, 1.15);
+  }
+
+  .ios-switch input:checked + .ios-slider {
+    background: var(--green);
+  }
+
+  .ios-switch input:checked + .ios-slider::before {
+    transform: translateX(16px);
+  }
+
+  .btn-danger {
+    width: 100%;
+    height: 32px;
+    border-radius: var(--radius-sm);
+    border: none;
+    background: var(--red-soft);
+    color: var(--red);
+    font-family: var(--font-sans);
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .btn-danger:hover {
+    background: var(--red);
+    color: #FFFFFF;
+  }
+
+  /* Formal Definition & Trace List */
+  .tuple-line {
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--text-secondary);
+  }
+  .tuple-line code {
+    font-family: var(--font-mono);
+    color: var(--text-primary);
+    font-size: 11.5px;
+  }
+
+  .trace-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .trace-item {
+    padding: 8px 10px;
+    border-radius: var(--radius-sm);
+    background: var(--bg-surface-solid);
+    border: 1px solid var(--border-hairline);
+    font-size: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    cursor: pointer;
+    transition: all 0.14s ease;
+  }
+
+  .trace-item:hover {
+    border-color: var(--accent);
+  }
+
+  .trace-item.active {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+  }
+
+  .trace-head {
+    display: flex;
+    justify-content: space-between;
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+
+  .trace-meta {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    color: var(--text-secondary);
+  }
+
+  /* SVG Graph Styling */
+  .state-group { cursor: grab; }
+  .state-group:active { cursor: grabbing; }
+
+  .state-circle {
+    fill: var(--node-fill);
+    stroke: var(--node-stroke);
+    stroke-width: 2;
+    transition: fill 0.2s ease, stroke 0.2s ease, filter 0.2s ease;
+  }
+
+  .state-group.selected .state-circle {
+    stroke: var(--accent);
+    stroke-width: 2.8;
+    filter: drop-shadow(0 0 8px var(--accent-glow));
+  }
+
+  .state-group.active-sim .state-circle {
+    fill: var(--accent);
+    stroke: var(--accent);
+    stroke-width: 2.5;
+    filter: drop-shadow(0 0 14px var(--accent-glow));
+  }
+
+  .state-group.active-sim.accepted-sim .state-circle {
+    fill: var(--green);
+    stroke: var(--green);
+    filter: drop-shadow(0 0 14px rgba(52, 199, 89, 0.45));
+  }
+
+  .state-group.active-sim.rejected-sim .state-circle {
+    fill: var(--red);
+    stroke: var(--red);
+    filter: drop-shadow(0 0 14px rgba(255, 59, 48, 0.45));
+  }
+
+  .state-group.active-sim .state-label,
+  .state-group.active-sim .state-moore {
+    fill: #FFFFFF;
+  }
+
+  .state-accept-ring {
+    fill: none;
+    stroke: var(--node-stroke);
+    stroke-width: 1.6;
+    pointer-events: none;
+  }
+
+  .state-group.selected .state-accept-ring { stroke: var(--accent); }
+  .state-group.active-sim .state-accept-ring { stroke: rgba(255,255,255,0.85); }
+
+  .state-label {
+    font-family: var(--font-sans);
+    font-size: 13.5px;
+    font-weight: 600;
+    fill: var(--text-primary);
+    text-anchor: middle;
+    dominant-baseline: central;
+    pointer-events: none;
+  }
+
+  .state-moore {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    font-weight: 600;
+    fill: var(--accent);
+    text-anchor: middle;
+    pointer-events: none;
+  }
+
+  .edge-path {
+    fill: none;
+    stroke: var(--edge-stroke);
+    stroke-width: 1.9;
+    transition: stroke 0.2s ease, stroke-width 0.2s ease;
+  }
+
+  .edge-hit {
+    fill: none;
+    stroke: transparent;
+    stroke-width: 16;
+    cursor: pointer;
+  }
+
+  .edge-group:hover .edge-path {
+    stroke: var(--accent);
+    stroke-width: 2.5;
+  }
+
+  .edge-group.selected .edge-path {
+    stroke: var(--accent);
+    stroke-width: 2.8;
+  }
+
+  .edge-group.active-sim .edge-path {
+    stroke: var(--accent);
+    stroke-width: 3.4;
+    filter: drop-shadow(0 0 6px var(--accent-glow));
+  }
+
+  .edge-label-rect {
+    fill: var(--edge-label-bg);
+    stroke: var(--border-hairline);
+    stroke-width: 1;
+    rx: 6;
+    ry: 6;
+    cursor: pointer;
+  }
+
+  .edge-group.selected .edge-label-rect,
+  .edge-group.active-sim .edge-label-rect {
+    stroke: var(--accent);
+    stroke-width: 1.4;
+  }
+
+  .edge-label-text {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    font-weight: 600;
+    fill: var(--text-primary);
+    text-anchor: middle;
+    dominant-baseline: central;
+    pointer-events: none;
+  }
+
+  .edge-group.active-sim .edge-label-text {
+    fill: var(--accent);
+  }
+
+  .start-arrow {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 2.2;
+    stroke-linecap: round;
+  }
+
+  .draft-line {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 2;
+    stroke-dasharray: 5 5;
+    pointer-events: none;
+  }
+
+  .machine-desc-box {
+    font-size: 12.5px;
+    line-height: 1.45;
+    color: var(--text-secondary);
+  }
+
+  .badge-type {
+    display: inline-block;
+    padding: 2px 7px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 600;
+    background: var(--accent-soft);
+    color: var(--accent);
+    margin-bottom: 4px;
+  }
+
+  /* Modal for Import/Export */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.35);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+  }
+
+  .modal-backdrop.open { display: flex; }
+
+  .modal-card {
+    width: 480px;
+    max-width: 92vw;
+    background: var(--bg-surface-solid);
+    border: 1px solid var(--border-hairline);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-lg);
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .modal-card textarea {
+    width: 100%;
+    height: 220px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    padding: 10px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-strong);
+    background: var(--bg-subtle);
+    color: var(--text-primary);
+    resize: vertical;
+    outline: none;
+    user-select: text;
+  }
+
+  .modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  @media (max-width: 980px) {
+    .inspector { width: 265px; }
+    .brand-sub { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="app-shell">
+  <!-- Unified macOS Toolbar -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon" aria-hidden="true">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="6" cy="12" r="3.5"/>
+          <circle cx="18" cy="12" r="3.5"/>
+          <path d="M9.5 12h5"/>
+          <path d="M12.5 9.5L15 12l-2.5 2.5"/>
+        </svg>
+      </div>
+      <div>
+        <div class="brand-title">Automata Studio</div>
+        <div class="brand-sub">Transducers &amp; Formal Machines</div>
+      </div>
+    </div>
+
+    <div class="segmented-control" role="tablist" aria-label="Automaton Type" id="typeSegmented">
+      <button class="seg-btn active" data-type="mealy">Mealy FST</button>
+      <button class="seg-btn" data-type="moore">Moore FST</button>
+      <button class="seg-btn" data-type="dfa">DFA</button>
+      <button class="seg-btn" data-type="nfa">NFA</button>
+      <button class="seg-btn" data-type="pda">PDA</button>
+      <button class="seg-btn" data-type="tm">Turing</button>
+    </div>
+
+    <div class="topbar-right">
+      <select class="select-pill" id="presetSelect" title="Load Example Machine"></select>
+      <button class="icon-btn" id="jsonBtn" title="Import / Export JSON">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+          <polyline points="14 2 14 8 20 8"/>
+          <line x1="8" y1="13" x2="16" y2="13"/>
+          <line x1="8" y1="17" x2="13" y2="17"/>
+        </svg>
+      </button>
+      <button class="icon-btn" id="themeBtn" title="Toggle Light / Dark Mode">
+        <svg id="themeIcon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <div class="workspace">
+    <div class="canvas-column">
+      <div class="canvas-wrap" id="canvasWrap">
+        <!-- Floating Tool Pill -->
+        <div class="floating-tools" role="toolbar" aria-label="Canvas Tools">
+          <button class="tool-btn active" data-tool="select" title="Select &amp; Move (V)">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 4l7 17 2.5-6.5L20 12 4 4z"/></svg>
+            Select
+          </button>
+          <button class="tool-btn" data-tool="state" title="Add State (S)">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="8"/><line x1="12" y1="8.5" x2="12" y2="15.5"/><line x1="8.5" y1="12" x2="15.5" y2="12"/></svg>
+            State
+          </button>
+          <button class="tool-btn" data-tool="edge" title="Add Transition (T)">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 19L19 5"/><polyline points="11 5 19 5 19 13"/></svg>
+            Transition
+          </button>
+          <button class="tool-btn" data-tool="delete" title="Delete (D)">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+            Delete
+          </button>
+          <div class="tool-divider"></div>
+          <button class="tool-btn" id="autoLayoutBtn" title="Auto Arrange States">Layout</button>
+          <button class="tool-btn" id="clearCanvasBtn" title="Clear Canvas">Clear</button>
+        </div>
+
+        <!-- Live PDA Stack Overlay -->
+        <div class="pda-stack-card" id="pdaStackCard">
+          <div class="stack-title">
+            <span>Stack</span>
+            <span style="font-size:10px;opacity:0.7;">TOP ↑</span>
+          </div>
+          <div class="stack-items" id="pdaStackItems"></div>
+        </div>
+
+        <!-- SVG Graph -->
+        <svg id="graph">
+          <defs>
+            <marker id="arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+              <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="var(--edge-stroke)" />
+            </marker>
+            <marker id="arrow-active" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+              <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="var(--accent)" />
+            </marker>
+          </defs>
+          <g id="viewport">
+            <g id="edgesLayer"></g>
+            <line id="draftLine" class="draft-line" x1="0" y1="0" x2="0" y2="0" style="display:none;"></line>
+            <g id="nodesLayer"></g>
+          </g>
+        </svg>
+
+        <!-- Zoom Controls -->
+        <div class="floating-zoom">
+          <button class="icon-btn" id="zoomOutBtn" title="Zoom Out">−</button>
+          <span class="zoom-readout" id="zoomReadout">100%</span>
+          <button class="icon-btn" id="zoomInBtn" title="Zoom In">+</button>
+          <button class="icon-btn" id="zoomResetBtn" title="Reset View">Fit</button>
+        </div>
+
+        <div class="canvas-hint" id="canvasHint">Double-click canvas to add a state • Drag states to arrange</div>
+      </div>
+
+      <!-- Bottom Step-by-Step Simulation Dock -->
+      <section class="sim-dock">
+        <div class="sim-controls-row">
+          <div class="input-group">
+            <label for="simInput" style="font-size:12.5px;font-weight:600;color:var(--text-secondary);">Input</label>
+            <input type="text" id="simInput" class="input-field" placeholder="e.g. 10110" autocomplete="off" spellcheck="false" />
+            <div class="sample-chips" id="sampleChips"></div>
+          </div>
+
+          <div class="playback-group">
+            <button class="btn-secondary" id="resetSimBtn" title="Reset Simulation">Reset</button>
+            <button class="btn-secondary" id="stepBackBtn" title="Step Back">‹ Back</button>
+            <button class="btn-primary" id="playPauseBtn" title="Play / Pause">
+              <span id="playIcon">▶</span> <span id="playText">Play</span>
+            </button>
+            <button class="btn-secondary" id="stepFwdBtn" title="Step Forward">Step ›</button>
+            <select class="select-pill" id="speedSelect" style="width:74px;padding-right:22px;" title="Playback Speed">
+              <option value="1200">0.5×</option>
+              <option value="700" selected>1×</option>
+              <option value="320">2×</option>
+            </select>
+            <div class="status-pill" id="statusPill">
+              <span class="status-dot"></span>
+              <span id="statusText">Ready</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="tapes-row" id="tapesRow">
+          <div class="tape-box" id="inputTapeBox">
+            <div class="tape-header">
+              <span id="inputTapeTitle">Input Tape</span>
+              <span id="stepCounter" style="font-variant-numeric:tabular-nums;">Step 0</span>
+            </div>
+            <div class="tape-cells" id="inputTapeCells"></div>
+          </div>
+
+          <div class="tape-box" id="outputTapeBox" style="display:none;">
+            <div class="tape-header">
+              <span>Transducer Output</span>
+              <span id="outputLength">0 symbols</span>
+            </div>
+            <div class="tape-cells" id="outputTapeCells"></div>
+          </div>
+        </div>
+
+        <div class="step-banner" id="stepBanner">
+          <span>Press <strong>Step</strong> or <strong>Play</strong> to watch the machine execute step by step.</span>
+        </div>
+      </section>
+    </div>
+
+    <!-- Right Inspector Sidebar -->
+    <aside class="inspector">
+      <div class="inspector-tabs">
+        <button class="insp-tab active" data-tab="inspector">Inspector</button>
+        <button class="insp-tab" data-tab="trace">Trace Log</button>
+        <button class="insp-tab" data-tab="theory">Formal</button>
+      </div>
+      <div class="inspector-body" id="inspectorBody"></div>
+    </aside>
+  </div>
+</div>
+
+<!-- JSON Import / Export Modal -->
+<div class="modal-backdrop" id="jsonModal">
+  <div class="modal-card">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <strong style="font-size:15px;">Machine JSON (Import / Export)</strong>
+      <button class="icon-btn" id="closeModalBtn">✕</button>
+    </div>
+    <textarea id="jsonTextarea" spellcheck="false"></textarea>
+    <div class="modal-actions">
+      <button class="btn-secondary" id="copyJsonBtn">Copy JSON</button>
+      <button class="btn-primary" id="importJsonBtn">Load JSON</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  /* ============================================================================
+     PRESET LIBRARY — Transducers (Mealy, Moore), Regular (DFA, NFA), PDA, TM
+  ============================================================================ */
+  const MACHINE_INFO = {
+    mealy: {
+      name: "Mealy Transducer (FST)",
+      short: "Finite-State Transducer with outputs on transitions (input / output).",
+      tuple: "M = (Q, Σ, Γ, δ, λ, q₀)"
+    },
+    moore: {
+      name: "Moore Transducer (FST)",
+      short: "Finite-State Transducer where each state emits a fixed output symbol.",
+      tuple: "M = (Q, Σ, Γ, δ, λ, q₀)"
+    },
+    dfa: {
+      name: "Deterministic Finite Automaton",
+      short: "Recognizes regular languages with exactly one transition per symbol.",
+      tuple: "M = (Q, Σ, δ, q₀, F)"
+    },
+    nfa: {
+      name: "Nondeterministic Finite Automaton",
+      short: "Regular language recognizer supporting branching and ε-transitions.",
+      tuple: "M = (Q, Σ, δ, q₀, F)"
+    },
+    pda: {
+      name: "Pushdown Automaton",
+      short: "Context-free language recognizer equipped with an unbounded LIFO stack.",
+      tuple: "M = (Q, Σ, Γ, δ, q₀, Z, F)"
+    },
+    tm: {
+      name: "Turing Machine",
+      short: "Universal computational model with an infinite read/write tape and head.",
+      tuple: "M = (Q, Σ, Γ, δ, q₀, _, F)"
+    }
+  };
+
+  const PRESETS = {
+    mealy: [
+      {
+        name: "Binary 1's Complement (Bit Inverter)",
+        description: "Flips every 0 to 1 and 1 to 0, demonstrating a single-state Mealy transducer.",
+        samples: ["10110", "0010", "111"],
+        states: [
+          { id: "q0", label: "q0", x: 260, y: 210, isStart: true, isAccept: false, mooreOutput: "" },
+          { id: "q1", label: "q1", x: 520, y: 210, isStart: false, isAccept: false, mooreOutput: "" }
+        ],
+        transitions: [
+          { id: "e1", from: "q0", to: "q0", symbol: "0", output: "1" },
+          { id: "e2", from: "q0", to: "q1", symbol: "1", output: "0" },
+          { id: "e3", from: "q1", to: "q0", symbol: "0", output: "1" },
+          { id: "e4", from: "q1", to: "q1", symbol: "1", output: "0" }
+        ]
+      },
+      {
+        name: "Pattern Replacer (ab → XY)",
+        description: "Streams characters through and replaces every occurrence of 'ab' with 'XY' in real time.",
+        samples: ["aabba", "abab", "baaab"],
+        states: [
+          { id: "q0", label: "Idle", x: 250, y: 210, isStart: true, isAccept: false, mooreOutput: "" },
+          { id: "q1", label: "Saw a", x: 510, y: 210, isStart: false, isAccept: false, mooreOutput: "" }
+        ],
+        transitions: [
+          { id: "e1", from: "q0", to: "q0", symbol: "b", output: "b" },
+          { id: "e2", from: "q0", to: "q1", symbol: "a", output: "" },
+          { id: "e3", from: "q1", to: "q1", symbol: "a", output: "a" },
+          { id: "e4", from: "q1", to: "q0", symbol: "b", output: "XY" }
+        ]
+      },
+      {
+        name: "Binary Edge Detector",
+        description: "Outputs 1 whenever the input bit changes from the previous bit, and 0 otherwise.",
+        samples: ["001101", "11100", "0101"],
+        states: [
+          { id: "q0", label: "Start", x: 200, y: 210, isStart: true, isAccept: false, mooreOutput: "" },
+          { id: "q1", label: "Last 0", x: 440, y: 120, isStart: false, isAccept: false, mooreOutput: "" },
+          { id: "q2", label: "Last 1", x: 440, y: 300, isStart: false, isAccept: false, mooreOutput: "" }
+        ],
+        transitions: [
+          { id: "e1", from: "q0", to: "q1", symbol: "0", output: "0" },
+          { id: "e2", from: "q0", to: "q2", symbol: "1", output: "0" },
+          { id: "e3", from: "q1", to: "q1", symbol: "0", output: "0" },
+          { id: "e4", from: "q1", to: "q2", symbol: "1", output: "1" },
+          { id: "e5", from: "q2", to: "q2", symbol: "1", output: "0" },
+          { id: "e6", from: "q2", to: "q1", symbol: "0", output: "1" }
+        ]
+      }
+    ],
+    moore: [
+      {
+        name: "Sequence Detector (101 → 1)",
+        description: "Emits 1 whenever the input suffix matches '101' (overlapping allowed), otherwise emits 0.",
+        samples: ["10101", "1101", "0010"],
+        states: [
+          { id: "q0", label: "q0", x: 150, y: 210, isStart: true, isAccept: false, mooreOutput: "0" },
+          { id: "q1", label: "q1", x: 320, y: 130, isStart: false, isAccept: false, mooreOutput: "0" },
+          { id: "q2", label: "q2", x: 500, y: 130, isStart: false, isAccept: false, mooreOutput: "0" },
+          { id: "q3", label: "q3", x: 410, y: 295, isStart: false, isAccept: false, mooreOutput: "1" }
+        ],
+        transitions: [
+          { id: "e1", from: "q0", to: "q0", symbol: "0" },
+          { id: "e2", from: "q0", to: "q1", symbol: "1" },
+          { id: "e3", from: "q1", to: "q1", symbol: "1" },
+          { id: "e4", from: "q1", to: "q2", symbol: "0" },
+          { id: "e5", from: "q2", to: "q0", symbol: "0" },
+          { id: "e6", from: "q2", to: "q3", symbol: "1" },
+          { id: "e7", from: "q3", to: "q2", symbol: "0" },
+          { id: "e8", from: "q3", to: "q1", symbol: "1" }
+        ]
+      },
+      {
+        name: "Parity Transducer (Even / Odd 1s)",
+        description: "Outputs 'E' when an even number of 1s have been seen, and 'O' when odd.",
+        samples: ["1011", "0110", "111"],
+        states: [
+          { id: "q0", label: "Even", x: 260, y: 210, isStart: true, isAccept: false, mooreOutput: "E" },
+          { id: "q1", label: "Odd", x: 500, y: 210, isStart: false, isAccept: false, mooreOutput: "O" }
+        ],
+        transitions: [
+          { id: "e1", from: "q0", to: "q0", symbol: "0" },
+          { id: "e2", from: "q0", to: "q1", symbol: "1" },
+          { id: "e3", from: "q1", to: "q1", symbol: "0" },
+          { id: "e4", from: "q1", to: "q0", symbol: "1" }
+        ]
+      }
+    ],
+    dfa: [
+      {
+        name: "Binary Divisible by 3",
+        description: "Accepts binary numbers whose decimal value is divisible by 3 (e.g., 11 = 3, 110 = 6, 1001 = 9).",
+        samples: ["110", "1001", "101", "1111"],
+        states: [
+          { id: "q0", label: "rem 0", x: 200, y: 210, isStart: true, isAccept: true, mooreOutput: "" },
+          { id: "q1", label: "rem 1", x: 400, y: 120, isStart: false, isAccept: false, mooreOutput: "" },
+          { id: "q2", label: "rem 2", x: 570, y: 240, isStart: false, isAccept: false, mooreOutput: "" }
+        ],
+        transitions: [
+          { id: "e1", from: "q0", to: "q0", symbol: "0" },
+          { id: "e2", from: "q0", to: "q1", symbol: "1" },
+          { id: "e3", from: "q1", to: "q2", symbol: "0" },
+          { id: "e4", from: "q1", to: "q0", symbol: "1" },
+          { id: "e5", from: "q2", to: "q1", symbol: "0" },
+          { id: "e6", from: "q2", to: "q2", symbol: "1" }
+        ]
+      },
+      {
+        name: "Contains Substring 'ab'",
+        description: "Accepts any string over {a, b} that contains 'ab' at least once.",
+        samples: ["aab", "bbb", "baba"],
+        states: [
+          { id: "q0", label: "q0", x: 190, y: 210, isStart: true, isAccept: false, mooreOutput: "" },
+          { id: "q1", label: "q1", x: 390, y: 210, isStart: false, isAccept: false, mooreOutput: "" },
+          { id: "q2", label: "q2", x: 590, y: 210, isStart: false, isAccept: true, mooreOutput: "" }
+        ],
+        transitions: [
+          { id: "e1", from: "q0", to: "q0", symbol: "b" },
+          { id: "e2", from: "q0", to: "q1", symbol: "a" },
+          { id: "e3", from: "q1", to: "q1", symbol: "a" },
+          { id: "e4", from: "q1", to: "q2", symbol: "b" },
+          { id: "e5", from: "q2", to: "q2", symbol: "a, b" }
+        ]
+      }
+    ],
+    nfa: [
+      {
+        name: "Ends with 'ab' (Branching)",
+        description: "Demonstrates nondeterminism: on 'a', q0 stays in q0 AND branches to q1 simultaneously.",
+        samples: ["aab", "babab", "aba"],
+        states: [
+          { id: "q0", label: "q0", x: 190, y: 210, isStart: true, isAccept: false, mooreOutput: "" },
+          { id: "q1", label: "q1", x: 390, y: 210, isStart: false, isAccept: false, mooreOutput: "" },
+          { id: "q2", label: "q2", x: 590, y: 210, isStart: false, isAccept: true, mooreOutput: "" }
+        ],
+        transitions: [
+          { id: "e1", from: "q0", to: "q0", symbol: "a, b" },
+          { id: "e2", from: "q0", to: "q1", symbol: "a" },
+          { id: "e3", from: "q1", to: "q2", symbol: "b" }
+        ]
+      },
+      {
+        name: "ε-NFA: a* ∪ b*",
+        description: "Uses ε-transitions from the start state to branch into two parallel regular recognizers.",
+        samples: ["aaa", "bbbb", "aab"],
+        states: [
+          { id: "q0", label: "q0", x: 190, y: 210, isStart: true, isAccept: false, mooreOutput: "" },
+          { id: "q1", label: "q1", x: 450, y: 120, isStart: false, isAccept: true, mooreOutput: "" },
+          { id: "q2", label: "q2", x: 450, y: 300, isStart: false, isAccept: true, mooreOutput: "" }
+        ],
+        transitions: [
+          { id: "e1", from: "q0", to: "q1", symbol: "ε" },
+          { id: "e2", from: "q0", to: "q2", symbol: "ε" },
+          { id: "e3", from: "q1", to: "q1", symbol: "a" },
+          { id: "e4", from: "q2", to: "q2", symbol: "b" }
+        ]
+      }
+    ],
+    pda: [
+      {
+        name: "Context-Free Language: aⁿbⁿ",
+        description: "Pushes 'A' onto the stack for each 'a', then pops 'A' for each 'b'. Accepts when stack returns to Z.",
+        samples: ["aabb", "aaabbb", "aab", "ab"],
+        states: [
+          { id: "q0", label: "Push a", x: 190, y: 210, isStart: true, isAccept: false, mooreOutput: "" },
+          { id: "q1", label: "Pop b", x: 400, y: 210, isStart: false, isAccept: false, mooreOutput: "" },
+          { id: "q2", label: "Accept", x: 600, y: 210, isStart: false, isAccept: true, mooreOutput: "" }
+        ],
+        transitions: [
+          { id: "e1", from: "q0", to: "q0", symbol: "a", stackPop: "ε", stackPush: "A" },
+          { id: "e2", from: "q0", to: "q1", symbol: "b", stackPop: "A", stackPush: "ε" },
+          { id: "e3", from: "q1", to: "q1", symbol: "b", stackPop: "A", stackPush: "ε" },
+          { id: "e4", from: "q1", to: "q2", symbol: "ε", stackPop: "Z", stackPush: "Z" }
+        ]
+      },
+      {
+        name: "Balanced Parentheses",
+        description: "Uses the stack to match every '(' with a closing ')'.",
+        samples: ["(())", "()()", "(()", "(()())"],
+        states: [
+          { id: "q0", label: "Scan", x: 250, y: 210, isStart: true, isAccept: false, mooreOutput: "" },
+          { id: "q1", label: "Valid", x: 520, y: 210, isStart: false, isAccept: true, mooreOutput: "" }
+        ],
+        transitions: [
+          { id: "e1", from: "q0", to: "q0", symbol: "(", stackPop: "ε", stackPush: "(" },
+          { id: "e2", from: "q0", to: "q0", symbol: ")", stackPop: "(", stackPush: "ε" },
+          { id: "e3", from: "q0", to: "q1", symbol: "ε", stackPop: "Z", stackPush: "Z" }
+        ]
+      }
+    ],
+    tm: [
+      {
+        name: "Binary Incrementer (+1)",
+        description: "Scans to the right end of a binary number, then walks left adding 1 with carry propagation.",
+        samples: ["1011", "111", "1000"],
+        states: [
+          { id: "q0", label: "Scan R", x: 180, y: 210, isStart: true, isAccept: false, mooreOutput: "" },
+          { id: "q1", label: "Carry L", x: 400, y: 210, isStart: false, isAccept: false, mooreOutput: "" },
+          { id: "q2", label: "Halt", x: 610, y: 210, isStart: false, isAccept: true, mooreOutput: "" }
+        ],
+        transitions: [
+          { id: "e1", from: "q0", to: "q0", read: "0", write: "0", move: "R" },
+          { id: "e2", from: "q0", to: "q0", read: "1", write: "1", move: "R" },
+          { id: "e3", from: "q0", to: "q1", read: "_", write: "_", move: "L" },
+          { id: "e4", from: "q1", to: "q1", read: "1", write: "0", move: "L" },
+          { id: "e5", from: "q1", to: "q2", read: "0", write: "1", move: "S" },
+          { id: "e6", from: "q1", to: "q2", read: "_", write: "1", move: "S" }
+        ]
+      },
+      {
+        name: "Bit Flipper (0 ↔ 1)",
+        description: "Sweeps across the tape inverting every bit until reaching a blank cell '_'.",
+        samples: ["10101", "0011", "110"],
+        states: [
+          { id: "q0", label: "Flip", x: 260, y: 210, isStart: true, isAccept: false, mooreOutput: "" },
+          { id: "q1", label: "Done", x: 520, y: 210, isStart: false, isAccept: true, mooreOutput: "" }
+        ],
+        transitions: [
+          { id: "e1", from: "q0", to: "q0", read: "0", write: "1", move: "R" },
+          { id: "e2", from: "q0", to: "q0", read: "1", write: "0", move: "R" },
+          { id: "e3", from: "q0", to: "q1", read: "_", write: "_", move: "S" }
+        ]
+      }
+    ]
+  };
+
+  /* ============================================================================
+     APPLICATION STATE
+  ============================================================================ */
+  const app = {
+    type: "mealy",
+    tool: "select",
+    inspectorTab: "inspector",
+    states: [],
+    transitions: [],
+    selected: null, // { kind: 'state' | 'edge', id: string }
+    zoom: 1,
+    pan: { x: 0, y: 0 },
+    edgeDraftFrom: null,
+    draggingState: null,
+    dragOffset: { x: 0, y: 0 },
+    panning: false,
+    panStart: { x: 0, y: 0 },
+    sim: {
+      history: [], // array of snapshots
+      stepIdx: 0,
+      playing: false,
+      timer: null
+    }
+  };
+
+  /* ============================================================================
+     DOM REFERENCES
+  ============================================================================ */
+  const svg = document.getElementById("graph");
+  const viewport = document.getElementById("viewport");
+  const edgesLayer = document.getElementById("edgesLayer");
+  const nodesLayer = document.getElementById("nodesLayer");
+  const draftLine = document.getElementById("draftLine");
+  const presetSelect = document.getElementById("presetSelect");
+  const simInput = document.getElementById("simInput");
+  const sampleChips = document.getElementById("sampleChips");
+  const inspectorBody = document.getElementById("inspectorBody");
+  const pdaStackCard = document.getElementById("pdaStackCard");
+  const pdaStackItems = document.getElementById("pdaStackItems");
+  const inputTapeCells = document.getElementById("inputTapeCells");
+  const outputTapeCells = document.getElementById("outputTapeCells");
+  const outputTapeBox = document.getElementById("outputTapeBox");
+  const inputTapeTitle = document.getElementById("inputTapeTitle");
+  const outputLength = document.getElementById("outputLength");
+  const stepCounter = document.getElementById("stepCounter");
+  const stepBanner = document.getElementById("stepBanner");
+  const statusPill = document.getElementById("statusPill");
+  const statusText = document.getElementById("statusText");
+  const zoomReadout = document.getElementById("zoomReadout");
+  const canvasHint = document.getElementById("canvasHint");
+
+  /* ============================================================================
+     UTILITIES
+  ============================================================================ */
+  const uid = (prefix) => prefix + Math.random().toString(36).slice(2, 8);
+  const NODE_R = 29;
+
+  function isEpsilon(sym) {
+    const s = (sym || "").trim();
+    return s === "" || s === "ε" || s.toLowerCase() === "eps";
+  }
+
+  function matchSymbol(edgeSym, ch) {
+    if (isEpsilon(edgeSym)) return false;
+    const parts = edgeSym.split(",").map(s => s.trim());
+    return parts.includes(ch);
+  }
+
+  function formatEdgeLabel(e) {
+    if (app.type === "mealy") {
+      const out = e.output === "" || e.output == null ? "ε" : e.output;
+      return `${e.symbol || "ε"} / ${out}`;
+    }
+    if (app.type === "pda") {
+      const inp = isEpsilon(e.symbol) ? "ε" : e.symbol;
+      const pop = isEpsilon(e.stackPop) ? "ε" : e.stackPop;
+      const push = isEpsilon(e.stackPush) ? "ε" : e.stackPush;
+      return `${inp}, ${pop} → ${push}`;
+    }
+    if (app.type === "tm") {
+      return `${e.read || "_"} → ${e.write || "_"}, ${e.move || "R"}`;
+    }
+    return isEpsilon(e.symbol) ? "ε" : e.symbol;
+  }
+
+  function clientToSvg(clientX, clientY) {
+    const rect = svg.getBoundingClientRect();
+    return {
+      x: (clientX - rect.left - app.pan.x) / app.zoom,
+      y: (clientY - rect.top - app.pan.y) / app.zoom
+    };
+  }
+
+  function applyViewport() {
+    viewport.setAttribute("transform", `translate(${app.pan.x}, ${app.pan.y}) scale(${app.zoom})`);
+    zoomReadout.textContent = `${Math.round(app.zoom * 100)}%`;
+  }
+
+  /* ============================================================================
+     PRESETS & TYPE SWITCHING
+  ============================================================================ */
+  function populatePresets() {
+    const list = PRESETS[app.type] || [];
+    presetSelect.innerHTML = "";
+    list.forEach((p, idx) => {
+      const opt = document.createElement("option");
+      opt.value = idx;
+      opt.textContent = p.name;
+      presetSelect.appendChild(opt);
+    });
+  }
+
+  function loadPreset(index = 0) {
+    stopPlayback();
+    const list = PRESETS[app.type] || [];
+    const preset = list[index] || list[0];
+    if (!preset) return;
+    app.states = preset.states.map(s => ({ ...s }));
+    app.transitions = preset.transitions.map(t => ({ ...t }));
+    app.selected = null;
+    app.edgeDraftFrom = null;
+    app.zoom = 1;
+    app.pan = { x: 0, y: 0 };
+    applyViewport();
+
+    // Samples
+    sampleChips.innerHTML = "";
+    (preset.samples || []).forEach(sample => {
+      const btn = document.createElement("button");
+      btn.className = "chip";
+      btn.textContent = sample;
+      btn.addEventListener("click", () => {
+        simInput.value = sample;
+        resetSimulation();
+      });
+      sampleChips.appendChild(btn);
+    });
+    simInput.value = (preset.samples && preset.samples[0]) || "";
+
+    updateTypeUI();
+    resetSimulation();
+    renderAll();
+    centerGraph();
+  }
+
+  function updateTypeUI() {
+    const isTransducer = app.type === "mealy" || app.type === "moore";
+    outputTapeBox.style.display = isTransducer ? "flex" : "none";
+    pdaStackCard.classList.toggle("visible", app.type === "pda");
+    inputTapeTitle.textContent = app.type === "tm" ? "Turing Machine Tape" : "Input Tape";
+  }
+
+  function centerGraph() {
+    if (!app.states.length) return;
+    const rect = svg.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const xs = app.states.map(s => s.x);
+    const ys = app.states.map(s => s.y);
+    const minX = Math.min(...xs) - 70;
+    const maxX = Math.max(...xs) + 70;
+    const minY = Math.min(...ys) - 70;
+    const maxY = Math.max(...ys) + 70;
+    const w = maxX - minX;
+    const h = maxY - minY;
+    const scale = Math.min(1.15, Math.max(0.55, Math.min((rect.width - 60) / w, (rect.height - 90) / h)));
+    app.zoom = scale;
+    app.pan.x = (rect.width - w * scale) / 2 - minX * scale;
+    app.pan.y = (rect.height - h * scale) / 2 - minY * scale + 14;
+    applyViewport();
+  }
+
+  /* ============================================================================
+     SIMULATION ENGINE (Mealy, Moore, DFA, NFA, PDA, Turing Machine)
+  ============================================================================ */
+  function epsilonClosure(stateIds) {
+    const visited = new Set(stateIds);
+    const queue = [...stateIds];
+    const usedEdges = [];
+    while (queue.length) {
+      const cur = queue.shift();
+      for (const e of app.transitions) {
+        if (e.from === cur && isEpsilon(e.symbol)) {
+          if (!visited.has(e.to)) {
+            visited.add(e.to);
+            queue.push(e.to);
+            usedEdges.push(e.id);
+          }
+        }
+      }
+    }
+    return { states: [...visited], epsEdges: usedEdges };
+  }
+
+  function resetSimulation() {
+    stopPlayback();
+    const input = simInput.value || "";
+    const startState = app.states.find(s => s.isStart);
+
+    if (!startState) {
+      app.sim.history = [{
+        step: 0,
+        activeStates: [],
+        activeEdges: [],
+        head: 0,
+        tape: input.split(""),
+        output: [],
+        stack: ["Z"],
+        status: "rejected",
+        note: "No start state defined. Select a state and enable 'Start State' in the Inspector."
+      }];
+      app.sim.stepIdx = 0;
+      renderSimUI();
+      renderGraph();
+      return;
+    }
+
+    let initial;
+    if (app.type === "nfa") {
+      const closure = epsilonClosure([startState.id]);
+      initial = {
+        step: 0,
+        activeStates: closure.states,
+        activeEdges: closure.epsEdges,
+        head: 0,
+        tape: input.split(""),
+        output: [],
+        stack: [],
+        status: "ready",
+        note: closure.states.length > 1
+          ? `Initialized at ${startState.label} with ε-closure {${closure.states.map(id => getStateLabel(id)).join(", ")}}.`
+          : `Initialized at start state ${startState.label}.`
+      };
+    } else if (app.type === "moore") {
+      const out = startState.mooreOutput ? [startState.mooreOutput] : [];
+      initial = {
+        step: 0,
+        activeStates: [startState.id],
+        activeEdges: [],
+        head: 0,
+        tape: input.split(""),
+        output: out,
+        stack: [],
+        status: "ready",
+        note: `Initialized at ${startState.label}. Moore machine emits initial output '${startState.mooreOutput || "ε"}'.`
+      };
+    } else if (app.type === "pda") {
+      initial = {
+        step: 0,
+        activeStates: [startState.id],
+        activeEdges: [],
+        head: 0,
+        tape: input.split(""),
+        output: [],
+        stack: ["Z"],
+        status: "ready",
+        note: `Initialized at ${startState.label} with stack bottom marker Z.`
+      };
+    } else if (app.type === "tm") {
+      const cells = input.length ? input.split("") : ["_"];
+      initial = {
+        step: 0,
+        activeStates: [startState.id],
+        activeEdges: [],
+        head: 0,
+        tape: cells,
+        output: [],
+        stack: [],
+        status: "ready",
+        note: `Turing head positioned at cell 0 ('${cells[0]}') in state ${startState.label}.`
+      };
+    } else {
+      // DFA / Mealy
+      initial = {
+        step: 0,
+        activeStates: [startState.id],
+        activeEdges: [],
+        head: 0,
+        tape: input.split(""),
+        output: [],
+        stack: [],
+        status: "ready",
+        note: `Initialized at start state ${startState.label}.`
+      };
+    }
+
+    app.sim.history = [initial];
+    app.sim.stepIdx = 0;
+    renderSimUI();
+    renderGraph();
+    if (app.inspectorTab === "trace") renderInspector();
+  }
+
+  function getStateLabel(id) {
+    const s = app.states.find(st => st.id === id);
+    return s ? s.label : id;
+  }
+
+  function computeNextStep(snap) {
+    if (snap.status === "accepted" || snap.status === "rejected" || snap.status === "halted") {
+      return null;
+    }
+
+    const nextStep = snap.step + 1;
+
+    // 1. MEALY TRANSDUCER
+    if (app.type === "mealy") {
+      if (snap.head >= snap.tape.length) {
+        return {
+          ...snap,
+          step: nextStep,
+          activeEdges: [],
+          status: "halted",
+          note: `Finished reading input. Final output: "${snap.output.join("")}".`
+        };
+      }
+      const curId = snap.activeStates[0];
+      const ch = snap.tape[snap.head];
+      const edge = app.transitions.find(e => e.from === curId && matchSymbol(e.symbol, ch));
+      if (!edge) {
+        return {
+          ...snap,
+          step: nextStep,
+          activeEdges: [],
+          status: "rejected",
+          note: `No transition from ${getStateLabel(curId)} on input '${ch}'.`
+        };
+      }
+      const newOut = [...snap.output];
+      if (edge.output !== undefined && edge.output !== "" && edge.output !== "ε") {
+        newOut.push(edge.output);
+      }
+      const newHead = snap.head + 1;
+      const done = newHead >= snap.tape.length;
+      return {
+        step: nextStep,
+        activeStates: [edge.to],
+        activeEdges: [edge.id],
+        head: newHead,
+        tape: snap.tape,
+        output: newOut,
+        stack: [],
+        status: done ? "halted" : "running",
+        rule: `${getStateLabel(curId)} —(${ch} / ${edge.output || "ε"})→ ${getStateLabel(edge.to)}`,
+        note: `Read '${ch}', emitted '${edge.output || "ε"}', moved ${getStateLabel(curId)} → ${getStateLabel(edge.to)}.${done ? ` Done! Output: "${newOut.join("")}".` : ""}`
+      };
+    }
+
+    // 2. MOORE TRANSDUCER
+    if (app.type === "moore") {
+      if (snap.head >= snap.tape.length) {
+        return {
+          ...snap,
+          step: nextStep,
+          activeEdges: [],
+          status: "halted",
+          note: `Finished reading input. Final output: "${snap.output.join("")}".`
+        };
+      }
+      const curId = snap.activeStates[0];
+      const ch = snap.tape[snap.head];
+      const edge = app.transitions.find(e => e.from === curId && matchSymbol(e.symbol, ch));
+      if (!edge) {
+        return {
+          ...snap,
+          step: nextStep,
+          activeEdges: [],
+          status: "rejected",
+          note: `No transition from ${getStateLabel(curId)} on input '${ch}'.`
+        };
+      }
+      const target = app.states.find(s => s.id === edge.to);
+      const emitted = target ? (target.mooreOutput || "") : "";
+      const newOut = [...snap.output];
+      if (emitted !== "" && emitted !== "ε") newOut.push(emitted);
+      const newHead = snap.head + 1;
+      const done = newHead >= snap.tape.length;
+      return {
+        step: nextStep,
+        activeStates: [edge.to],
+        activeEdges: [edge.id],
+        head: newHead,
+        tape: snap.tape,
+        output: newOut,
+        stack: [],
+        status: done ? "halted" : "running",
+        rule: `${getStateLabel(curId)} —(${ch})→ ${getStateLabel(edge.to)} [out: ${emitted || "ε"}]`,
+        note: `Read '${ch}', entered ${getStateLabel(edge.to)} which emits '${emitted || "ε"}'.${done ? ` Done! Output: "${newOut.join("")}".` : ""}`
+      };
+    }
+
+    // 3. DFA
+    if (app.type === "dfa") {
+      const curId = snap.activeStates[0];
+      if (snap.head >= snap.tape.length) {
+        const curState = app.states.find(s => s.id === curId);
+        const ok = curState && curState.isAccept;
+        return {
+          ...snap,
+          step: nextStep,
+          activeEdges: [],
+          status: ok ? "accepted" : "rejected",
+          note: ok
+            ? `Input consumed in accept state ${getStateLabel(curId)}. String ACCEPTED.`
+            : `Input consumed in non-accept state ${getStateLabel(curId)}. String REJECTED.`
+        };
+      }
+      const ch = snap.tape[snap.head];
+      const edge = app.transitions.find(e => e.from === curId && matchSymbol(e.symbol, ch));
+      if (!edge) {
+        return {
+          ...snap,
+          step: nextStep,
+          activeEdges: [],
+          status: "rejected",
+          note: `Stuck: no transition from ${getStateLabel(curId)} on '${ch}'. String REJECTED.`
+        };
+      }
+      const newHead = snap.head + 1;
+      const target = app.states.find(s => s.id === edge.to);
+      let status = "running";
+      let extra = "";
+      if (newHead >= snap.tape.length) {
+        status = target && target.isAccept ? "accepted" : "rejected";
+        extra = status === "accepted" ? " End of input — ACCEPTED." : " End of input — REJECTED.";
+      }
+      return {
+        step: nextStep,
+        activeStates: [edge.to],
+        activeEdges: [edge.id],
+        head: newHead,
+        tape: snap.tape,
+        output: [],
+        stack: [],
+        status,
+        rule: `${getStateLabel(curId)} —(${ch})→ ${getStateLabel(edge.to)}`,
+        note: `Read '${ch}': ${getStateLabel(curId)} → ${getStateLabel(edge.to)}.${extra}`
+      };
+    }
+
+    // 4. NFA
+    if (app.type === "nfa") {
+      if (snap.head >= snap.tape.length) {
+        const ok = snap.activeStates.some(id => app.states.find(s => s.id === id)?.isAccept);
+        return {
+          ...snap,
+          step: nextStep,
+          activeEdges: [],
+          status: ok ? "accepted" : "rejected",
+          note: ok
+            ? `Active set {${snap.activeStates.map(getStateLabel).join(", ")}} includes an accept state. ACCEPTED.`
+            : `No active state is an accept state. REJECTED.`
+        };
+      }
+      const ch = snap.tape[snap.head];
+      const nextRaw = new Set();
+      const usedEdges = [];
+      for (const curId of snap.activeStates) {
+        for (const e of app.transitions) {
+          if (e.from === curId && matchSymbol(e.symbol, ch)) {
+            nextRaw.add(e.to);
+            usedEdges.push(e.id);
+          }
+        }
+      }
+      if (nextRaw.size === 0) {
+        return {
+          step: nextStep,
+          activeStates: [],
+          activeEdges: [],
+          head: snap.head + 1,
+          tape: snap.tape,
+          output: [],
+          stack: [],
+          status: "rejected",
+          note: `All branches died on '${ch}'. Active set is empty — REJECTED.`
+        };
+      }
+      const closure = epsilonClosure([...nextRaw]);
+      const newHead = snap.head + 1;
+      let status = "running";
+      let extra = "";
+      if (newHead >= snap.tape.length) {
+        const ok = closure.states.some(id => app.states.find(s => s.id === id)?.isAccept);
+        status = ok ? "accepted" : "rejected";
+        extra = ok ? " End of input — ACCEPTED." : " End of input — REJECTED.";
+      }
+      return {
+        step: nextStep,
+        activeStates: closure.states,
+        activeEdges: [...usedEdges, ...closure.epsEdges],
+        head: newHead,
+        tape: snap.tape,
+        output: [],
+        stack: [],
+        status,
+        rule: `On '${ch}' → {${closure.states.map(getStateLabel).join(", ")}}`,
+        note: `Consumed '${ch}', active states: {${closure.states.map(getStateLabel).join(", ")}}.${extra}`
+      };
+    }
+
+    // 5. PDA (Pushdown Automaton)
+    if (app.type === "pda") {
+      const curId = snap.activeStates[0];
+      const stack = [...snap.stack];
+      const top = stack.length ? stack[stack.length - 1] : null;
+      const ch = snap.head < snap.tape.length ? snap.tape[snap.head] : null;
+
+      // Prefer matching input transition; if none or at end of input, try epsilon transition
+      const candidates = app.transitions.filter(e => {
+        if (e.from !== curId) return false;
+        const popOk = isEpsilon(e.stackPop) || e.stackPop === top;
+        if (!popOk) return false;
+        if (ch !== null && matchSymbol(e.symbol, ch)) return true;
+        if (isEpsilon(e.symbol)) return true;
+        return false;
+      });
+
+      // Prioritize consuming input when input remains, otherwise epsilon transition
+      let chosen = candidates.find(e => ch !== null && matchSymbol(e.symbol, ch));
+      if (!chosen) chosen = candidates.find(e => isEpsilon(e.symbol));
+
+      if (!chosen) {
+        const curState = app.states.find(s => s.id === curId);
+        const ok = snap.head >= snap.tape.length && curState && curState.isAccept;
+        return {
+          ...snap,
+          step: nextStep,
+          activeEdges: [],
+          status: ok ? "accepted" : "rejected",
+          note: ok
+            ? `Input consumed in accept state ${getStateLabel(curId)}. ACCEPTED.`
+            : `No valid PDA transition from ${getStateLabel(curId)} (input: '${ch ?? "ε"}', stack top: '${top ?? "empty"}'). REJECTED.`
+        };
+      }
+
+      const consumedInput = !isEpsilon(chosen.symbol);
+      const newHead = consumedInput ? snap.head + 1 : snap.head;
+      if (!isEpsilon(chosen.stackPop)) {
+        stack.pop();
+      }
+      if (!isEpsilon(chosen.stackPush)) {
+        // Push characters right-to-left so leftmost symbol is on top of stack
+        const pushStr = chosen.stackPush.trim();
+        for (let i = pushStr.length - 1; i >= 0; i--) {
+          stack.push(pushStr[i]);
+        }
+      }
+
+      const target = app.states.find(s => s.id === chosen.to);
+      let status = "running";
+      let extra = "";
+      if (newHead >= snap.tape.length && target && target.isAccept) {
+        status = "accepted";
+        extra = " Reached accept state — ACCEPTED.";
+      }
+
+      return {
+        step: nextStep,
+        activeStates: [chosen.to],
+        activeEdges: [chosen.id],
+        head: newHead,
+        tape: snap.tape,
+        output: [],
+        stack,
+        status,
+        rule: `${getStateLabel(curId)} —(${formatEdgeLabel(chosen)})→ ${getStateLabel(chosen.to)}`,
+        note: `${consumedInput ? `Read '${ch}'` : "ε-move"}, ${isEpsilon(chosen.stackPop) ? "no pop" : `popped '${chosen.stackPop}'`}, ${isEpsilon(chosen.stackPush) ? "no push" : `pushed '${chosen.stackPush}'`} → ${getStateLabel(chosen.to)}.${extra}`
+      };
+    }
+
+    // 6. TURING MACHINE
+    if (app.type === "tm") {
+      if (snap.step >= 300) {
+        return {
+          ...snap,
+          step: nextStep,
+          activeEdges: [],
+          status: "halted",
+          note: "Stopped after 300 steps (safety guard against infinite loops)."
+        };
+      }
+      const curId = snap.activeStates[0];
+      const curState = app.states.find(s => s.id === curId);
+      if (curState && curState.isAccept) {
+        return {
+          ...snap,
+          step: nextStep,
+          activeEdges: [],
+          status: "accepted",
+          note: `Halted in accept state ${curState.label}. Tape: "${snap.tape.join("").replace(/^_+|_+$/g, "")}".`
+        };
+      }
+
+      const tape = [...snap.tape];
+      let head = snap.head;
+      const readSym = tape[head] || "_";
+      const edge = app.transitions.find(e => e.from === curId && (e.read || "_") === readSym);
+      if (!edge) {
+        return {
+          ...snap,
+          step: nextStep,
+          activeEdges: [],
+          status: "rejected",
+          note: `Halted: no TM rule from ${getStateLabel(curId)} reading '${readSym}'.`
+        };
+      }
+
+      const writeSym = edge.write || "_";
+      tape[head] = writeSym;
+      const move = edge.move || "R";
+      if (move === "R") {
+        head += 1;
+        if (head >= tape.length) tape.push("_");
+      } else if (move === "L") {
+        head -= 1;
+        if (head < 0) {
+          tape.unshift("_");
+          head = 0;
+        }
+      }
+
+      const target = app.states.find(s => s.id === edge.to);
+      const isAcc = target && target.isAccept;
+      return {
+        step: nextStep,
+        activeStates: [edge.to],
+        activeEdges: [edge.id],
+        head,
+        tape,
+        output: [],
+        stack: [],
+        status: isAcc ? "accepted" : "running",
+        rule: `${getStateLabel(curId)} —(${readSym} → ${writeSym}, ${move})→ ${getStateLabel(edge.to)}`,
+        note: `Read '${readSym}', wrote '${writeSym}', moved ${move === "L" ? "Left" : move === "R" ? "Right" : "Stay"} → ${getStateLabel(edge.to)}.${isAcc ? " Halted & ACCEPTED!" : ""}`
+      };
+    }
+
+    return null;
+  }
+
+  function stepForward() {
+    if (app.sim.stepIdx < app.sim.history.length - 1) {
+      app.sim.stepIdx++;
+      renderSimUI();
+      renderGraph();
+      if (app.inspectorTab === "trace") renderInspector();
+      return true;
+    }
+    const cur = app.sim.history[app.sim.stepIdx];
+    const next = computeNextStep(cur);
+    if (!next) {
+      stopPlayback();
+      return false;
+    }
+    app.sim.history.push(next);
+    app.sim.stepIdx++;
+    renderSimUI();
+    renderGraph();
+    if (app.inspectorTab === "trace") renderInspector();
+    if (next.status === "accepted" || next.status === "rejected" || next.status === "halted") {
+      stopPlayback();
+    }
+    return true;
+  }
+
+  function stepBack() {
+    stopPlayback();
+    if (app.sim.stepIdx > 0) {
+      app.sim.stepIdx--;
+      renderSimUI();
+      renderGraph();
+      if (app.inspectorTab === "trace") renderInspector();
+    }
+  }
+
+  function togglePlay() {
+    if (app.sim.playing) {
+      stopPlayback();
+    } else {
+      const cur = app.sim.history[app.sim.stepIdx];
+      if (cur && (cur.status === "accepted" || cur.status === "rejected" || cur.status === "halted")) {
+        resetSimulation();
+      }
+      app.sim.playing = true;
+      updatePlayButton();
+      const delay = parseInt(document.getElementById("speedSelect").value, 10) || 700;
+      stepForward();
+      app.sim.timer = setInterval(() => {
+        if (!stepForward()) stopPlayback();
+      }, delay);
+    }
+  }
+
+  function stopPlayback() {
+    app.sim.playing = false;
+    if (app.sim.timer) {
+      clearInterval(app.sim.timer);
+      app.sim.timer = null;
+    }
+    updatePlayButton();
+  }
+
+  function updatePlayButton() {
+    document.getElementById("playIcon").textContent = app.sim.playing ? "❚❚" : "▶";
+    document.getElementById("playText").textContent = app.sim.playing ? "Pause" : "Play";
+  }
+
+  /* ============================================================================
+     RENDERING — SIMULATION UI
+  ============================================================================ */
+  function renderSimUI() {
+    const snap = app.sim.history[app.sim.stepIdx];
+    if (!snap) return;
+
+    stepCounter.textContent = `Step ${snap.step}`;
+    document.getElementById("stepBackBtn").disabled = app.sim.stepIdx === 0;
+
+    // Status pill
+    statusPill.className = "status-pill";
+    if (snap.status === "running") {
+      statusPill.classList.add("running");
+      statusText.textContent = "Running";
+    } else if (snap.status === "accepted") {
+      statusPill.classList.add("accepted");
+      statusText.textContent = "Accepted";
+    } else if (snap.status === "rejected") {
+      statusPill.classList.add("rejected");
+      statusText.textContent = "Rejected";
+    } else if (snap.status === "halted") {
+      statusPill.classList.add("halted");
+      statusText.textContent = "Complete";
+    } else {
+      statusText.textContent = "Ready";
+    }
+
+    // Input / TM Tape
+    inputTapeCells.innerHTML = "";
+    if (snap.tape.length === 0) {
+      const empty = document.createElement("span");
+      empty.style.cssText = "font-size:12px;color:var(--text-tertiary);font-style:italic;";
+      empty.textContent = "ε (empty string)";
+      inputTapeCells.appendChild(empty);
+    } else {
+      snap.tape.forEach((ch, i) => {
+        const cell = document.createElement("div");
+        cell.className = "tape-cell";
+        if (app.type === "tm") {
+          if (i === snap.head) cell.classList.add("current");
+        } else {
+          if (i < snap.head) cell.classList.add("consumed");
+          else if (i === snap.head) cell.classList.add("current");
+        }
+        cell.textContent = ch;
+        inputTapeCells.appendChild(cell);
+      });
+    }
+
+    // Output Tape (Transducers)
+    if (app.type === "mealy" || app.type === "moore") {
+      outputTapeCells.innerHTML = "";
+      outputLength.textContent = `${snap.output.join("").length} chars`;
+      if (snap.output.length === 0) {
+        const empty = document.createElement("span");
+        empty.style.cssText = "font-size:12px;color:var(--text-tertiary);font-style:italic;";
+        empty.textContent = "Waiting for output…";
+        outputTapeCells.appendChild(empty);
+      } else {
+        snap.output.forEach((outChunk, idx) => {
+          const cell = document.createElement("div");
+          cell.className = "tape-cell output-cell" + (idx === snap.output.length - 1 ? " output-latest" : "");
+          cell.textContent = outChunk;
+          outputTapeCells.appendChild(cell);
+        });
+      }
+    }
+
+    // PDA Stack
+    if (app.type === "pda") {
+      pdaStackItems.innerHTML = "";
+      const rev = [...snap.stack].reverse();
+      rev.forEach((sym, i) => {
+        const el = document.createElement("div");
+        el.className = "stack-cell" + (i === 0 ? " top" : "");
+        el.textContent = sym;
+        pdaStackItems.appendChild(el);
+      });
+    }
+
+    // Banner
+    stepBanner.innerHTML = `<span>${snap.note}</span>${snap.rule ? `<code>${snap.rule}</code>` : ""}`;
+  }
+
+  /* ============================================================================
+     RENDERING — SVG GRAPH
+  ============================================================================ */
+  function renderGraph() {
+    const snap = app.sim.history[app.sim.stepIdx] || { activeStates: [], activeEdges: [], status: "ready" };
+    edgesLayer.innerHTML = "";
+    nodesLayer.innerHTML = "";
+
+    // Group edges between same pair (from, to) to compute offsets
+    const pairCount = {};
+    app.transitions.forEach(e => {
+      const key = `${e.from}->${e.to}`;
+      pairCount[key] = (pairCount[key] || 0) + 1;
+    });
+    const pairSeen = {};
+
+    // Render transitions
+    app.transitions.forEach(e => {
+      const from = app.states.find(s => s.id === e.from);
+      const to = app.states.find(s => s.id === e.to);
+      if (!from || !to) return;
+
+      const key = `${e.from}->${e.to}`;
+      const idx = pairSeen[key] || 0;
+      pairSeen[key] = idx + 1;
+      const total = pairCount[key];
+      const hasReverse = e.from !== e.to && pairCount[`${e.to}->${e.from}`] > 0;
+
+      const isSelected = app.selected && app.selected.kind === "edge" && app.selected.id === e.id;
+      const isActive = snap.activeEdges.includes(e.id);
+
+      const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+      g.setAttribute("class", `edge-group${isSelected ? " selected" : ""}${isActive ? " active-sim" : ""}`);
+      g.dataset.id = e.id;
+
+      let d, labelX, labelY;
+
+      if (e.from === e.to) {
+        // Self-loop above state
+        const loopSpread = 22 + idx * 16;
+        const loopHeight = 58 + idx * 24;
+        const x1 = from.x - 13;
+        const y1 = from.y - NODE_R + 3;
+        const x2 = from.x + 13;
+        const y2 = from.y - NODE_R + 3;
+        d = `M ${x1} ${y1} C ${from.x - loopSpread - 16} ${from.y - NODE_R - loopHeight}, ${from.x + loopSpread + 16} ${from.y - NODE_R - loopHeight}, ${x2} ${y2}`;
+        labelX = from.x;
+        labelY = from.y - NODE_R - loopHeight * 0.78 - 6;
+      } else {
+        const dx = to.x - from.x;
+        const dy = to.y - from.y;
+        const dist = Math.hypot(dx, dy) || 1;
+        const ux = dx / dist;
+        const uy = dy / dist;
+        const nx = -uy;
+        const ny = ux;
+
+        let curve = 0;
+        if (hasReverse) {
+          curve = 30 + idx * 24;
+        } else if (total > 1) {
+          curve = (idx - (total - 1) / 2) * 34;
+        }
+
+        const midX = (from.x + to.x) / 2 + nx * curve;
+        const midY = (from.y + to.y) / 2 + ny * curve;
+
+        // Trim start and end to circle boundary
+        const a1 = Math.atan2(midY - from.y, midX - from.x);
+        const a2 = Math.atan2(midY - to.y, midX - to.x);
+        const sx = from.x + Math.cos(a1) * NODE_R;
+        const sy = from.y + Math.sin(a1) * NODE_R;
+        const ex = to.x + Math.cos(a2) * (NODE_R + 3);
+        const ey = to.y + Math.sin(a2) * (NODE_R + 3);
+
+        d = `M ${sx} ${sy} Q ${midX} ${midY} ${ex} ${ey}`;
+        // Quadratic bezier midpoint at t=0.5
+        labelX = 0.25 * sx + 0.5 * midX + 0.25 * ex;
+        labelY = 0.25 * sy + 0.5 * midY + 0.25 * ey;
+      }
+
+      const hit = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      hit.setAttribute("class", "edge-hit");
+      hit.setAttribute("d", d);
+
+      const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      path.setAttribute("class", "edge-path");
+      path.setAttribute("d", d);
+      path.setAttribute("marker-end", isActive || isSelected ? "url(#arrow-active)" : "url(#arrow)");
+
+      const labelStr = formatEdgeLabel(e);
+      const pillW = Math.max(28, labelStr.length * 7.6 + 14);
+      const pillH = 21;
+
+      const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+      rect.setAttribute("class", "edge-label-rect");
+      rect.setAttribute("x", labelX - pillW / 2);
+      rect.setAttribute("y", labelY - pillH / 2);
+      rect.setAttribute("width", pillW);
+      rect.setAttribute("height", pillH);
+
+      const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
+      text.setAttribute("class", "edge-label-text");
+      text.setAttribute("x", labelX);
+      text.setAttribute("y", labelY);
+      text.textContent = labelStr;
+
+      g.appendChild(hit);
+      g.appendChild(path);
+      g.appendChild(rect);
+      g.appendChild(text);
+
+      g.addEventListener("mousedown", (ev) => {
+        ev.stopPropagation();
+        if (app.tool === "delete") {
+          deleteEdge(e.id);
+        } else {
+          app.selected = { kind: "edge", id: e.id };
+          app.inspectorTab = "inspector";
+          updateInspectorTabsUI();
+          renderGraph();
+          renderInspector();
+        }
+      });
+
+      edgesLayer.appendChild(g);
+    });
+
+    // Render states
+    app.states.forEach(s => {
+      const isSelected = app.selected && app.selected.kind === "state" && app.selected.id === s.id;
+      const isActive = snap.activeStates.includes(s.id);
+      let simClass = "";
+      if (isActive) {
+        simClass = " active-sim";
+        if (snap.status === "accepted") simClass += " accepted-sim";
+        else if (snap.status === "rejected") simClass += " rejected-sim";
+      }
+
+      const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+      g.setAttribute("class", `state-group${isSelected ? " selected" : ""}${simClass}`);
+      g.setAttribute("transform", `translate(${s.x}, ${s.y})`);
+      g.dataset.id = s.id;
+
+      // Start arrow
+      if (s.isStart) {
+        const startArrow = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        startArrow.setAttribute("class", "start-arrow");
+        startArrow.setAttribute("d", `M ${-NODE_R - 30} 0 L ${-NODE_R - 4} 0`);
+        startArrow.setAttribute("marker-end", "url(#arrow-active)");
+        g.appendChild(startArrow);
+      }
+
+      const circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+      circle.setAttribute("class", "state-circle");
+      circle.setAttribute("r", NODE_R);
+      g.appendChild(circle);
+
+      // Accept double ring (for DFA, NFA, PDA, TM)
+      if (s.isAccept && app.type !== "mealy" && app.type !== "moore") {
+        const inner = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+        inner.setAttribute("class", "state-accept-ring");
+        inner.setAttribute("r", NODE_R - 5);
+        g.appendChild(inner);
+      }
+
+      const label = document.createElementNS("http://www.w3.org/2000/svg", "text");
+      label.setAttribute("class", "state-label");
+      label.setAttribute("y", app.type === "moore" ? -5 : 0);
+      label.textContent = s.label;
+      g.appendChild(label);
+
+      if (app.type === "moore") {
+        const moore = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        moore.setAttribute("class", "state-moore");
+        moore.setAttribute("y", 11);
+        moore.textContent = `/ ${s.mooreOutput || "ε"}`;
+        g.appendChild(moore);
+      }
+
+      g.addEventListener("mousedown", (ev) => {
+        ev.stopPropagation();
+        if (app.tool === "delete") {
+          deleteState(s.id);
+          return;
+        }
+        if (app.tool === "edge") {
+          if (!app.edgeDraftFrom) {
+            app.edgeDraftFrom = s.id;
+            draftLine.setAttribute("x1", s.x);
+            draftLine.setAttribute("y1", s.y);
+            draftLine.setAttribute("x2", s.x);
+            draftLine.setAttribute("y2", s.y);
+            draftLine.style.display = "block";
+            canvasHint.textContent = `Click target state (or ${s.label} again for a self-loop)`;
+          } else {
+            createTransition(app.edgeDraftFrom, s.id);
+            app.edgeDraftFrom = null;
+            draftLine.style.display = "none";
+            updateHintText();
+          }
+          return;
+        }
+
+        // Select & begin drag
+        app.selected = { kind: "state", id: s.id };
+        app.inspectorTab = "inspector";
+        updateInspectorTabsUI();
+        const pt = clientToSvg(ev.clientX, ev.clientY);
+        app.draggingState = s.id;
+        app.dragOffset = { x: pt.x - s.x, y: pt.y - s.y };
+        renderGraph();
+        renderInspector();
+      });
+
+      nodesLayer.appendChild(g);
+    });
+  }
+
+  /* ============================================================================
+     GRAPH MUTATIONS
+  ============================================================================ */
+  function createState(x, y) {
+    const num = app.states.length;
+    const s = {
+      id: uid("q"),
+      label: `q${num}`,
+      x: Math.round(x),
+      y: Math.round(y),
+      isStart: app.states.length === 0,
+      isAccept: false,
+      mooreOutput: "0"
+    };
+    app.states.push(s);
+    app.selected = { kind: "state", id: s.id };
+    app.inspectorTab = "inspector";
+    updateInspectorTabsUI();
+    resetSimulation();
+    renderAll();
+  }
+
+  function createTransition(fromId, toId) {
+    const e = { id: uid("e"), from: fromId, to: toId };
+    if (app.type === "mealy") {
+      e.symbol = "0";
+      e.output = "1";
+    } else if (app.type === "pda") {
+      e.symbol = "a";
+      e.stackPop = "ε";
+      e.stackPush = "A";
+    } else if (app.type === "tm") {
+      e.read = "0";
+      e.write = "1";
+      e.move = "R";
+    } else {
+      e.symbol = "a";
+    }
+    app.transitions.push(e);
+    app.selected = { kind: "edge", id: e.id };
+    app.inspectorTab = "inspector";
+    updateInspectorTabsUI();
+    resetSimulation();
+    renderAll();
+  }
+
+  function deleteState(id) {
+    app.states = app.states.filter(s => s.id !== id);
+    app.transitions = app.transitions.filter(e => e.from !== id && e.to !== id);
+    if (app.selected && app.selected.id === id) app.selected = null;
+    resetSimulation();
+    renderAll();
+  }
+
+  function deleteEdge(id) {
+    app.transitions = app.transitions.filter(e => e.id !== id);
+    if (app.selected && app.selected.id === id) app.selected = null;
+    resetSimulation();
+    renderAll();
+  }
+
+  function autoLayout() {
+    const n = app.states.length;
+    if (!n) return;
+    const cx = 380, cy = 210;
+    const r = Math.max(105, n * 34);
+    app.states.forEach((s, i) => {
+      const angle = (2 * Math.PI * i) / n - Math.PI;
+      s.x = Math.round(cx + r * Math.cos(angle));
+      s.y = Math.round(cy + r * Math.sin(angle));
+    });
+    renderGraph();
+    centerGraph();
+  }
+
+  /* ============================================================================
+     RENDERING — RIGHT INSPECTOR
+  ============================================================================ */
+  function updateInspectorTabsUI() {
+    document.querySelectorAll(".insp-tab").forEach(t => {
+      t.classList.toggle("active", t.dataset.tab === app.inspectorTab);
+    });
+  }
+
+  function renderInspector() {
+    inspectorBody.innerHTML = "";
+
+    if (app.inspectorTab === "trace") {
+      const list = document.createElement("div");
+      list.className = "trace-list";
+      app.sim.history.forEach((snap, idx) => {
+        const item = document.createElement("div");
+        item.className = "trace-item" + (idx === app.sim.stepIdx ? " active" : "");
+        item.innerHTML = `
+          <div class="trace-head">
+            <span>Step ${snap.step}</span>
+            <span style="color:var(--accent);font-family:var(--font-mono);font-size:11px;">
+              ${snap.activeStates.map(getStateLabel).join(", ") || "∅"}
+            </span>
+          </div>
+          <div class="trace-meta">${snap.rule || snap.note}</div>
+        `;
+        item.addEventListener("click", () => {
+          stopPlayback();
+          app.sim.stepIdx = idx;
+          renderSimUI();
+          renderGraph();
+          renderInspector();
+        });
+        list.appendChild(item);
+      });
+      inspectorBody.appendChild(list);
+      return;
+    }
+
+    if (app.inspectorTab === "theory") {
+      const info = MACHINE_INFO[app.type];
+      const Q = app.states.map(s => s.label);
+      const q0 = app.states.find(s => s.isStart)?.label || "—";
+      const F = app.states.filter(s => s.isAccept).map(s => s.label);
+
+      const inputSyms = new Set();
+      const outSyms = new Set();
+      app.transitions.forEach(e => {
+        if (app.type === "tm") {
+          if (e.read) inputSyms.add(e.read);
+          if (e.write) outSyms.add(e.write);
+        } else {
+          (e.symbol || "").split(",").map(x => x.trim()).filter(x => x && !isEpsilon(x)).forEach(x => inputSyms.add(x));
+          if (app.type === "mealy" && e.output) outSyms.add(e.output);
+        }
+      });
+      if (app.type === "moore") {
+        app.states.forEach(s => { if (s.mooreOutput) outSyms.add(s.mooreOutput); });
+      }
+
+      const sec = document.createElement("div");
+      sec.className = "insp-section";
+      sec.innerHTML = `
+        <div class="insp-title">Formal Definition</div>
+        <div><span class="badge-type">${info.tuple}</span></div>
+        <div class="machine-desc-box">${info.short}</div>
+        <div class="tuple-line"><strong>Q</strong> (States): <code>{${Q.join(", ") || "∅"}}</code></div>
+        <div class="tuple-line"><strong>Σ</strong> (Input): <code>{${[...inputSyms].join(", ") || "∅"}}</code></div>
+        ${(app.type === "mealy" || app.type === "moore" || app.type === "tm")
+          ? `<div class="tuple-line"><strong>Γ</strong> (${app.type === "tm" ? "Tape" : "Output"}): <code>{${[...outSyms].join(", ") || "∅"}}</code></div>`
+          : ""}
+        <div class="tuple-line"><strong>q₀</strong> (Start): <code>${q0}</code></div>
+        ${(app.type !== "mealy" && app.type !== "moore")
+          ? `<div class="tuple-line"><strong>F</strong> (Accept): <code>{${F.join(", ") || "∅"}}</code></div>`
+          : ""}
+      `;
+      inspectorBody.appendChild(sec);
+
+      // Transition list summary
+      const tbl = document.createElement("div");
+      tbl.className = "insp-section";
+      tbl.innerHTML = `<div class="insp-title">Transitions (${app.transitions.length})</div>`;
+      app.transitions.forEach(e => {
+        const row = document.createElement("div");
+        row.className = "tuple-line";
+        row.style.cursor = "pointer";
+        row.innerHTML = `<code>${getStateLabel(e.from)}</code> → <code>${getStateLabel(e.to)}</code> : <strong>${formatEdgeLabel(e)}</strong>`;
+        row.addEventListener("click", () => {
+          app.selected = { kind: "edge", id: e.id };
+          app.inspectorTab = "inspector";
+          updateInspectorTabsUI();
+          renderGraph();
+          renderInspector();
+        });
+        tbl.appendChild(row);
+      });
+      inspectorBody.appendChild(tbl);
+      return;
+    }
+
+    // INSPECTOR TAB
+    if (!app.selected) {
+      const info = MACHINE_INFO[app.type];
+      const preset = (PRESETS[app.type] || [])[presetSelect.value] || {};
+      const sec = document.createElement("div");
+      sec.className = "insp-section";
+      sec.innerHTML = `
+        <div class="insp-title">${info.name}</div>
+        <div class="machine-desc-box">${preset.description || info.short}</div>
+      `;
+      inspectorBody.appendChild(sec);
+
+      const tips = document.createElement("div");
+      tips.className = "insp-section";
+      tips.innerHTML = `
+        <div class="insp-title">Quick Guide</div>
+        <div class="tuple-line">• <strong>Select a state or arrow</strong> to edit its properties here.</div>
+        <div class="tuple-line">• <strong>Double-click</strong> empty canvas to create a new state.</div>
+        <div class="tuple-line">• Use <strong>Transition (T)</strong> and click two states to connect them (click the same state for a self-loop).</div>
+        <div class="tuple-line">• Press <strong>Delete / Backspace</strong> to remove the selected item.</div>
+      `;
+      inspectorBody.appendChild(tips);
+      return;
+    }
+
+    if (app.selected.kind === "state") {
+      const s = app.states.find(st => st.id === app.selected.id);
+      if (!s) return;
+      const sec = document.createElement("div");
+      sec.className = "insp-section";
+      sec.innerHTML = `
+        <div class="insp-title">State Properties</div>
+        <div class="form-row">
+          <label>State Name</label>
+          <input type="text" class="form-input" id="inpStateLabel" value="${s.label}" />
+        </div>
+        <div class="toggle-row">
+          <span>Start State (q₀)</span>
+          <label class="ios-switch">
+            <input type="checkbox" id="chkStart" ${s.isStart ? "checked" : ""} />
+            <span class="ios-slider"></span>
+          </label>
+        </div>
+        ${(app.type !== "mealy" && app.type !== "moore") ? `
+        <div class="toggle-row">
+          <span>Accept / Halt State (F)</span>
+          <label class="ios-switch">
+            <input type="checkbox" id="chkAccept" ${s.isAccept ? "checked" : ""} />
+            <span class="ios-slider"></span>
+          </label>
+        </div>` : ""}
+        ${app.type === "moore" ? `
+        <div class="form-row">
+          <label>Moore Output (λ)</label>
+          <input type="text" class="form-input" id="inpMooreOut" value="${s.mooreOutput || ""}" placeholder="e.g. 0, 1, A" />
+        </div>` : ""}
+        <button class="btn-danger" id="btnDelState">Delete State</button>
+      `;
+      inspectorBody.appendChild(sec);
+
+      sec.querySelector("#inpStateLabel").addEventListener("input", (ev) => {
+        s.label = ev.target.value;
+        renderGraph();
+      });
+      sec.querySelector("#chkStart").addEventListener("change", (ev) => {
+        if (ev.target.checked) {
+          app.states.forEach(st => st.isStart = false);
+        }
+        s.isStart = ev.target.checked;
+        resetSimulation();
+        renderGraph();
+      });
+      const chkAcc = sec.querySelector("#chkAccept");
+      if (chkAcc) {
+        chkAcc.addEventListener("change", (ev) => {
+          s.isAccept = ev.target.checked;
+          resetSimulation();
+          renderGraph();
+        });
+      }
+      const mooreIn = sec.querySelector("#inpMooreOut");
+      if (mooreIn) {
+        mooreIn.addEventListener("input", (ev) => {
+          s.mooreOutput = ev.target.value;
+          resetSimulation();
+          renderGraph();
+        });
+      }
+      sec.querySelector("#btnDelState").addEventListener("click", () => deleteState(s.id));
+      return;
+    }
+
+    if (app.selected.kind === "edge") {
+      const e = app.transitions.find(tr => tr.id === app.selected.id);
+      if (!e) return;
+      const sec = document.createElement("div");
+      sec.className = "insp-section";
+
+      let fieldsHtml = "";
+      if (app.type === "mealy") {
+        fieldsHtml = `
+          <div class="form-row">
+            <label>Input Symbol(s) (comma-separated)</label>
+            <input type="text" class="form-input" id="inpEdgeSym" value="${e.symbol || ""}" />
+          </div>
+          <div class="form-row">
+            <label>Output String (leave blank for ε)</label>
+            <input type="text" class="form-input" id="inpEdgeOut" value="${e.output || ""}" />
+          </div>
+        `;
+      } else if (app.type === "pda") {
+        fieldsHtml = `
+          <div class="form-row">
+            <label>Input Symbol (or ε)</label>
+            <input type="text" class="form-input" id="inpEdgeSym" value="${e.symbol || "ε"}" />
+          </div>
+          <div class="form-row">
+            <label>Stack Pop (or ε)</label>
+            <input type="text" class="form-input" id="inpPop" value="${e.stackPop || "ε"}" />
+          </div>
+          <div class="form-row">
+            <label>Stack Push (or ε)</label>
+            <input type="text" class="form-input" id="inpPush" value="${e.stackPush || "ε"}" />
+          </div>
+        `;
+      } else if (app.type === "tm") {
+        fieldsHtml = `
+          <div class="form-row">
+            <label>Read Tape Symbol (_ for blank)</label>
+            <input type="text" class="form-input" id="inpRead" value="${e.read || "_"}" maxlength="1" />
+          </div>
+          <div class="form-row">
+            <label>Write Tape Symbol (_ for blank)</label>
+            <input type="text" class="form-input" id="inpWrite" value="${e.write || "_"}" maxlength="1" />
+          </div>
+          <div class="form-row">
+            <label>Head Movement</label>
+            <select class="form-input" id="selMove">
+              <option value="R" ${e.move === "R" ? "selected" : ""}>Right (R)</option>
+              <option value="L" ${e.move === "L" ? "selected" : ""}>Left (L)</option>
+              <option value="S" ${e.move === "S" ? "selected" : ""}>Stay (S)</option>
+            </select>
+          </div>
+        `;
+      } else {
+        fieldsHtml = `
+          <div class="form-row">
+            <label>Input Symbol(s) ${app.type === "nfa" ? "(use ε for epsilon)" : "(comma-separated)"}</label>
+            <input type="text" class="form-input" id="inpEdgeSym" value="${e.symbol || ""}" />
+          </div>
+        `;
+      }
+
+      sec.innerHTML = `
+        <div class="insp-title">Transition: ${getStateLabel(e.from)} → ${getStateLabel(e.to)}</div>
+        ${fieldsHtml}
+        <button class="btn-danger" id="btnDelEdge">Delete Transition</button>
+      `;
+      inspectorBody.appendChild(sec);
+
+      const bind = (id, key) => {
+        const el = sec.querySelector(id);
+        if (!el) return;
+        el.addEventListener("input", (ev) => {
+          e[key] = ev.target.value;
+          resetSimulation();
+          renderGraph();
+        });
+      };
+      bind("#inpEdgeSym", "symbol");
+      bind("#inpEdgeOut", "output");
+      bind("#inpPop", "stackPop");
+      bind("#inpPush", "stackPush");
+      bind("#inpRead", "read");
+      bind("#inpWrite", "write");
+      const selMove = sec.querySelector("#selMove");
+      if (selMove) {
+        selMove.addEventListener("change", (ev) => {
+          e.move = ev.target.value;
+          resetSimulation();
+          renderGraph();
+        });
+      }
+      sec.querySelector("#btnDelEdge").addEventListener("click", () => deleteEdge(e.id));
+    }
+  }
+
+  function renderAll() {
+    renderGraph();
+    renderInspector();
+    renderSimUI();
+  }
+
+  function updateHintText() {
+    const map = {
+      select: "Double-click canvas to add a state • Drag states to arrange • Drag background to pan",
+      state: "Click anywhere on the canvas to place a new state",
+      edge: "Click a source state, then click a target state (or the same state for a self-loop)",
+      delete: "Click any state or transition arrow to delete it"
+    };
+    canvasHint.textContent = map[app.tool] || "";
+  }
+
+  /* ============================================================================
+     EVENT LISTENERS — CANVAS, TOOLBAR, KEYBOARD
+  ============================================================================ */
+  svg.addEventListener("mousedown", (ev) => {
+    if (ev.target !== svg) return;
+    if (app.tool === "state") {
+      const pt = clientToSvg(ev.clientX, ev.clientY);
+      createState(pt.x, pt.y);
+      return;
+    }
+    if (app.edgeDraftFrom) {
+      app.edgeDraftFrom = null;
+      draftLine.style.display = "none";
+      updateHintText();
+    }
+    app.selected = null;
+    app.panning = true;
+    app.panStart = { x: ev.clientX - app.pan.x, y: ev.clientY - app.pan.y };
+    renderGraph();
+    renderInspector();
+  });
+
+  svg.addEventListener("dblclick", (ev) => {
+    if (ev.target !== svg) return;
+    const pt = clientToSvg(ev.clientX, ev.clientY);
+    createState(pt.x, pt.y);
+  });
+
+  window.addEventListener("mousemove", (ev) => {
+    if (app.draggingState) {
+      const s = app.states.find(st => st.id === app.draggingState);
+      if (s) {
+        const pt = clientToSvg(ev.clientX, ev.clientY);
+        s.x = Math.round(pt.x - app.dragOffset.x);
+        s.y = Math.round(pt.y - app.dragOffset.y);
+        renderGraph();
+      }
+    } else if (app.panning) {
+      app.pan.x = ev.clientX - app.panStart.x;
+      app.pan.y = ev.clientY - app.panStart.y;
+      applyViewport();
+    } else if (app.edgeDraftFrom) {
+      const pt = clientToSvg(ev.clientX, ev.clientY);
+      draftLine.setAttribute("x2", pt.x);
+      draftLine.setAttribute("y2", pt.y);
+    }
+  });
+
+  window.addEventListener("mouseup", () => {
+    app.draggingState = null;
+    app.panning = false;
+  });
+
+  svg.addEventListener("wheel", (ev) => {
+    ev.preventDefault();
+    const factor = ev.deltaY < 0 ? 1.08 : 0.92;
+    const newZoom = Math.min(2.2, Math.max(0.4, app.zoom * factor));
+    const rect = svg.getBoundingClientRect();
+    const mx = ev.clientX - rect.left;
+    const my = ev.clientY - rect.top;
+    app.pan.x = mx - ((mx - app.pan.x) / app.zoom) * newZoom;
+    app.pan.y = my - ((my - app.pan.y) / app.zoom) * newZoom;
+    app.zoom = newZoom;
+    applyViewport();
+  }, { passive: false });
+
+  // Segmented Control (Machine Type)
+  document.getElementById("typeSegmented").addEventListener("click", (ev) => {
+    const btn = ev.target.closest(".seg-btn");
+    if (!btn) return;
+    app.type = btn.dataset.type;
+    document.querySelectorAll(".seg-btn").forEach(b => b.classList.toggle("active", b === btn));
+    populatePresets();
+    loadPreset(0);
+  });
+
+  // Preset Dropdown
+  presetSelect.addEventListener("change", () => loadPreset(parseInt(presetSelect.value, 10)));
+
+  // Tool Palette
+  document.querySelectorAll(".tool-btn[data-tool]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      app.tool = btn.dataset.tool;
+      app.edgeDraftFrom = null;
+      draftLine.style.display = "none";
+      document.querySelectorAll(".tool-btn[data-tool]").forEach(b => b.classList.toggle("active", b === btn));
+      updateHintText();
+    });
+  });
+
+  document.getElementById("autoLayoutBtn").addEventListener("click", autoLayout);
+  document.getElementById("clearCanvasBtn").addEventListener("click", () => {
+    stopPlayback();
+    app.states = [];
+    app.transitions = [];
+    app.selected = null;
+    resetSimulation();
+    renderAll();
+  });
+
+  // Zoom Buttons
+  document.getElementById("zoomInBtn").addEventListener("click", () => {
+    app.zoom = Math.min(2.2, app.zoom * 1.15);
+    applyViewport();
+  });
+  document.getElementById("zoomOutBtn").addEventListener("click", () => {
+    app.zoom = Math.max(0.4, app.zoom * 0.85);
+    applyViewport();
+  });
+  document.getElementById("zoomResetBtn").addEventListener("click", centerGraph);
+
+  // Inspector Tabs
+  document.querySelectorAll(".insp-tab").forEach(tab => {
+    tab.addEventListener("click", () => {
+      app.inspectorTab = tab.dataset.tab;
+      updateInspectorTabsUI();
+      renderInspector();
+    });
+  });
+
+  // Simulation Controls
+  simInput.addEventListener("input", resetSimulation);
+  document.getElementById("resetSimBtn").addEventListener("click", resetSimulation);
+  document.getElementById("stepBackBtn").addEventListener("click", stepBack);
+  document.getElementById("stepFwdBtn").addEventListener("click", () => { stopPlayback(); stepForward(); });
+  document.getElementById("playPauseBtn").addEventListener("click", togglePlay);
+  document.getElementById("speedSelect").addEventListener("change", () => {
+    if (app.sim.playing) {
+      stopPlayback();
+      togglePlay();
+    }
+  });
+
+  // Theme Toggle
+  const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+  if (prefersDark) document.documentElement.setAttribute("data-theme", "dark");
+  document.getElementById("themeBtn").addEventListener("click", () => {
+    const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+    document.documentElement.setAttribute("data-theme", isDark ? "light" : "dark");
+  });
+
+  // JSON Modal
+  const jsonModal = document.getElementById("jsonModal");
+  const jsonTextarea = document.getElementById("jsonTextarea");
+  document.getElementById("jsonBtn").addEventListener("click", () => {
+    jsonTextarea.value = JSON.stringify({
+      type: app.type,
+      states: app.states,
+      transitions: app.transitions
+    }, null, 2);
+    jsonModal.classList.add("open");
+  });
+  document.getElementById("closeModalBtn").addEventListener("click", () => jsonModal.classList.remove("open"));
+  jsonModal.addEventListener("click", (ev) => { if (ev.target === jsonModal) jsonModal.classList.remove("open"); });
+  document.getElementById("copyJsonBtn").addEventListener("click", () => {
+    navigator.clipboard.writeText(jsonTextarea.value);
+    document.getElementById("copyJsonBtn").textContent = "Copied!";
+    setTimeout(() => document.getElementById("copyJsonBtn").textContent = "Copy JSON", 1400);
+  });
+  document.getElementById("importJsonBtn").addEventListener("click", () => {
+    try {
+      const data = JSON.parse(jsonTextarea.value);
+      if (data.type && MACHINE_INFO[data.type]) {
+        app.type = data.type;
+        document.querySelectorAll(".seg-btn").forEach(b => b.classList.toggle("active", b.dataset.type === app.type));
+        populatePresets();
+      }
+      if (Array.isArray(data.states) && Array.isArray(data.transitions)) {
+        app.states = data.states;
+        app.transitions = data.transitions;
+        app.selected = null;
+        updateTypeUI();
+        resetSimulation();
+        renderAll();
+        centerGraph();
+        jsonModal.classList.remove("open");
+      }
+    } catch (err) {
+      alert("Invalid JSON format: " + err.message);
+    }
+  });
+
+  // Keyboard shortcuts
+  window.addEventListener("keydown", (ev) => {
+    if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) return;
+    if (ev.key === "v" || ev.key === "V") document.querySelector('[data-tool="select"]').click();
+    if (ev.key === "s" || ev.key === "S") document.querySelector('[data-tool="state"]').click();
+    if (ev.key === "t" || ev.key === "T") document.querySelector('[data-tool="edge"]').click();
+    if (ev.key === "d" || ev.key === "D") document.querySelector('[data-tool="delete"]').click();
+    if (ev.key === "Backspace" || ev.key === "Delete") {
+      if (app.selected) {
+        if (app.selected.kind === "state") deleteState(app.selected.id);
+        else deleteEdge(app.selected.id);
+      }
+    }
+    if (ev.key === "ArrowRight") { stopPlayback(); stepForward(); }
+    if (ev.key === "ArrowLeft") stepBack();
+    if (ev.key === " ") { ev.preventDefault(); togglePlay(); }
+  });
+
+  // Boot
+  populatePresets();
+  loadPreset(0);
+})();
+</script>
+</body>
+</html>
